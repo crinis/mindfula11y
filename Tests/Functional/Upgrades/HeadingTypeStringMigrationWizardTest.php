@@ -71,12 +71,16 @@ final class HeadingTypeStringMigrationWizardTest extends FunctionalTestCase
         self::assertSame($expected, $this->headingTypes());
     }
 
-    public function testUnsetLevelIsNotPendingWork(): void
+    public function testUnsetAndUnknownLevelsAreNotPendingWork(): void
     {
         $this->insertContent(1, 0, null);
         $this->insertContent(2, 0, '');
+        $this->insertContent(3, 7, null);
+        $this->insertContent(4, -2, '');
 
         self::assertFalse($this->subject()->updateNecessary());
+        self::assertTrue($this->subject()->executeUpdate());
+        self::assertSame([1 => null, 2 => '', 3 => null, 4 => ''], $this->headingTypes());
     }
 
     private function subject(): HeadingTypeStringMigrationWizard

@@ -23,15 +23,15 @@ declare(strict_types=1);
 
 namespace MindfulMarkup\MindfulA11y\Upgrades;
 
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Query\Expression\CompositeExpression;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\QueryBuilder;
-use TYPO3\CMS\Core\Database\Query\Restriction\DeletedRestriction;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Install\Attribute\UpgradeWizard;
 use TYPO3\CMS\Install\Updates\DatabaseUpdatedPrerequisite;
 use TYPO3\CMS\Install\Updates\UpgradeWizardInterface;
-use Doctrine\DBAL\ParameterType;
 
 /**
  * Migration wizard for migrating data from tx_mindfula11y_headinglevel to tx_mindfula11y_headingtype.
@@ -100,30 +100,11 @@ class HeadingTypeStringMigrationWizard implements UpgradeWizardInterface
         $connection = GeneralUtility::makeInstance(ConnectionPool::class)
             ->getConnectionForTable(self::TABLE_NAME);
 
-        // First, get all records that have data in the old field but not in the new field
-        $queryBuilder = $connection->createQueryBuilder();
-        $queryBuilder->getRestrictions()->removeAll()
-            ->add(GeneralUtility::makeInstance(DeletedRestriction::class));
-
-        $records = $queryBuilder
-            ->select('uid', self::OLD_FIELD_NAME)
-            ->from(self::TABLE_NAME)
-            ->where($this->pendingMigrationConstraint($queryBuilder))
-            ->executeQuery();
-
-        while ($record = $records->fetchAssociative()) {
-            $newValue = $this->convertOldValueToNewValue($record[self::OLD_FIELD_NAME]);
-            if ($newValue === null) {
-                continue;
-            }
-
-            $updateBuilder = $connection->createQueryBuilder();
-            $updateBuilder
-                ->update(self::TABLE_NAME)
-                ->where(
-                    $updateBuilder->expr()->eq('uid', $updateBuilder->createNamedParameter($record['uid'], ParameterType::INTEGER))
-                )
-                ->set(self::NEW_FIELD_NAME, $newValue)
+        foreach (self::VALUE_MAPPING as $level => $type) {
+            $queryBuilder = $connection->createQueryBuilder();
+            $queryBuilder->update(self::TABLE_NAME)
+                ->set(self::NEW_FIELD_NAME, $type)
+                ->where($this->pendingMigrationConstraint($queryBuilder, [$level]))
                 ->executeStatement();
         }
 
@@ -131,41 +112,24 @@ class HeadingTypeStringMigrationWizard implements UpgradeWizardInterface
     }
 
     /**
-     * "Old field set, new field not yet written" — the rows this migration owns.
+     * Check eligibility in the UPDATE itself so a concurrent editor save wins.
+     * UPDATE queries do not apply TYPO3's default deleted restriction.
      *
-     * updateNecessary() counts them and executeUpdate() migrates them, so the
-     * two must ask exactly the same question: a wizard that reports work to do
-     * but then migrates nothing (or the reverse) never settles.
+     * @param list<int> $levels
      */
-    private function pendingMigrationConstraint(QueryBuilder $queryBuilder): CompositeExpression
+    private function pendingMigrationConstraint(QueryBuilder $queryBuilder, array $levels): CompositeExpression
     {
         return $queryBuilder->expr()->and(
-            // The legacy column is an INTEGER: 0 means "unset" and must not
-            // migrate. Compare as an integer — an int/string comparison
-            // throws on PostgreSQL.
-            $queryBuilder->expr()->neq(
+            $queryBuilder->expr()->eq('deleted', $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)),
+            $queryBuilder->expr()->in(
                 self::OLD_FIELD_NAME,
-                $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)
+                $queryBuilder->createNamedParameter($levels, ArrayParameterType::INTEGER)
             ),
-            // Never overwrite an already-migrated (or manually set) value on a re-run.
             $queryBuilder->expr()->or(
                 $queryBuilder->expr()->isNull(self::NEW_FIELD_NAME),
                 $queryBuilder->expr()->eq(self::NEW_FIELD_NAME, $queryBuilder->createNamedParameter(''))
             )
         );
-    }
-
-    /**
-     * Convert old numeric value to new string value.
-     */
-    private function convertOldValueToNewValue(mixed $oldValue): ?string
-    {
-        // Drivers may hand the INTEGER column over as int or numeric string.
-        if (is_numeric($oldValue)) {
-            return self::VALUE_MAPPING[(int)$oldValue] ?? null;
-        }
-
-        return null;
     }
 
     /**
@@ -193,14 +157,13 @@ class HeadingTypeStringMigrationWizard implements UpgradeWizardInterface
 
         // Check if there are any records with data in the old field that need migration
         $queryBuilder = $connection->createQueryBuilder();
-        $queryBuilder->getRestrictions()->removeAll()
-            ->add(GeneralUtility::makeInstance(DeletedRestriction::class));
+        $queryBuilder->getRestrictions()->removeAll();
 
         // Count records that have data in the old field but haven't been migrated yet
         $count = $queryBuilder
             ->count('uid')
             ->from(self::TABLE_NAME)
-            ->where($this->pendingMigrationConstraint($queryBuilder))
+            ->where($this->pendingMigrationConstraint($queryBuilder, array_keys(self::VALUE_MAPPING)))
             ->executeQuery()
             ->fetchOne();
 

@@ -857,6 +857,18 @@ final class ScanAjaxControllerTest extends AbstractAuthorizationTestCase
         );
     }
 
+    public function testWorkspaceEditorCanReadAnExistingScanButCannotCancelIt(): void
+    {
+        $this->seedScanId(10, 'scan-live');
+        $this->logInBackendUser(2, 1);
+        $authorization = $this->get(ExistingScanAuthorizationService::class);
+        self::assertSame(10, (int)$authorization->authorizeRead('scan-live')['uid']);
+
+        $response = $this->controller()->cancelAction($this->createJsonRequest(['scanId' => 'scan-live']));
+
+        $this->assertErrorResponse($response, 403, 'error.noPageAccess');
+    }
+
     public function testCancelActionFullyAuthorizedEndsInUpstreamFailure(): void
     {
         $this->seedScanId(10, 'scan-page-10-cancel');

@@ -53,8 +53,7 @@ final readonly class ScanDemandFactory
      */
     public function canTriggerScan(array $pageRecord): bool
     {
-        return $this->backendUserProvider->get()->workspace === 0
-            && $this->permissionService->checkRecordEditAccess('pages', $pageRecord);
+        return $this->permissionService->canManageScan($pageRecord);
     }
 
     /**

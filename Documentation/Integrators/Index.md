@@ -12,15 +12,69 @@ vendor/bin/typo3 extension:setup
 `extension:setup` creates or updates the database fields. Alternatively use
 **Admin Tools > Maintenance > Analyze Database Structure**.
 
-Upgrading from a release that stored heading levels in `tx_mindfula11y_headinglevel`? Run the
-upgrade wizard **Mindful A11y: Migrate heading type data from old to new field** in
-**Admin Tools > Upgrade**, or:
+## Upgrading from 0.12.0
+
+Every installation needs the schema update. Most sites already store headings as strings
+and can skip the legacy data wizard.
+
+1. **Check the platform.** On TYPO3 13, update Core to at least 13.4.18. The TYPO3 14 line
+   starts at 14.3. The extension supports PHP 8.2 through 8.4, subject to Core's own
+   requirements. After release, projects requiring `^0.12` must allow `^0.13` to install it.
+   Composer resolves the HTML parser (`masterminds/html5`) together with Core.
+2. **Check custom heading values before deployment.** The schema narrows
+   `tt_content.tx_mindfula11y_headingtype` to a nullable `varchar(10)`. All built-in values
+   fit, including existing `div` values. If an importer or site package has written custom
+   values, find affected rows with the query below (use `length` on SQLite). Back up and
+   resolve any returned values before applying the schema change.
+
+   ```sql
+   SELECT uid, tx_mindfula11y_headingtype
+   FROM tt_content
+   WHERE CHAR_LENGTH(tx_mindfula11y_headingtype) > 10;
+   ```
+
+3. **Apply the schema during deployment** with `vendor/bin/typo3 extension:setup` before
+   reopening the frontend or backend. This also adds `tt_content.tx_mindfula11y_childheadingtype`.
+   Existing containers use automatic child heading levels. There is no backfill to schedule.
+4. **Only for installations retaining numeric heading data**, keep
+   `tt_content.tx_mindfula11y_headinglevel` until the migration is verified. Once the new
+   column exists, run the wizard in **Admin Tools > Upgrade** or from the CLI.
 
 ```bash
 vendor/bin/typo3 upgrade:run mindfulA11yHeadingTypeStringMigration
 ```
 
-The wizard only fills empty target fields, so it is safe to run again.
+The wizard fills empty targets for legacy levels 1–6 (`h1`–`h6`) and −1 (`p`).
+It preserves existing choices and leaves unknown levels for manual review.
+
+### Site packages and scanner configuration
+
+- **Fluid overrides.** Move any use of the extension's former `Layouts/Default.html` or
+  `Partials/Header/All.html` into your site package and update its `lib.contentElement`
+  layout or partial paths. For backend overrides, rename `Templates/Backend/General.html`,
+  `Templates/Backend/WebLayout/GeneralAccessibility.html`, and
+  `Partials/Backend/GeneralAccessibility.html` to `Overview.html` in their respective
+  directories. Merge the current templates into your overrides. The structure element now
+  takes `page-id` and `language-id`, the scan element reads `ai-audit-scan-modes`, and the
+  missing-alt ViewHelper takes the selected `languageId` for all-language references.
+- **Heading and landmark markup.** An explicit `type` on `<mindfula11y:heading.descendant>`
+  renders that exact type. Use `ancestorId` with `levels` for a relative heading level.
+  Empty headings keep the relation and omit the tag. A header or footer rendered through
+  the landmark ViewHelper now announces a landmark. Use plain HTML for an article's local
+  header or footer when it should have no landmark role. See the [developer guide](../Developers/Index.md).
+- **Structure previews.** If the backend and frontend have different origins, check that
+  the web server or reverse proxy permits the backend to frame the preview. For pages behind
+  HTTP Basic Auth, sign in to the frontend in the browser used for the backend.
+- **External scanner.** AI review defaults to `single_url`. Sites that previously reviewed
+  whole trees or crawls must explicitly allow `url_list` or `crawl` in
+  `mod.mindfula11y_accessibility.scan.aiAudit.scanModes` and in MindfulAPI if it restricts
+  modes. Move both legacy Basic Auth settings together when adopting
+  [site-level credentials](#scanning-pages-behind-http-basic-authentication).
+- **Custom code.** If another extension calls the backend AJAX routes, orders middleware,
+  imports JavaScript clients or uses PHP services directly, review the
+  [integration changes](../Developers/Index.md#updating-custom-integrations-from-0120).
+  Editors who kept a backend tab open over deployment should save their work and reload to
+  obtain fresh signed requests.
 
 ## Feature activation checklist
 
@@ -151,7 +205,7 @@ disabled features, not as errors.
 | `sys_file_reference` fields `tx_mindfula11y_decorative`, `alternative` and `title` | Marking images decorative (this also empties alt text and title) | Decorative toggle read-only. |
 | `sys_file_metadata` field `alternative` | Considering inherited metadata alt text | Inherited alt text ignored. |
 | File mount `editMeta` | AI generation on file metadata | Generation disabled for metadata. |
-| Edit the page record (page permission "Edit page", `pages` modify, page type allowed, no edit lock), live workspace | Starting scans | Scan actions not offered. |
+| Edit the page record (page permission "Edit page", `pages` modify, page type allowed, no edit lock), live workspace | Starting or cancelling scans | Existing results remain available with read access. |
 
 Editors need no field access to the internal scanner fields `pages.tx_mindfula11y_scanid` and
 `pages.tx_mindfula11y_scanupdated`.
@@ -248,7 +302,8 @@ credentials. The full message is written to the TYPO3 log.
   links deep from the start page.
 - **Page limit:** a targeted scan covers at most 500 pages, the most MindfulAPI accepts in one
   scan. A larger page scope is refused with "Too many pages for one scan"; select fewer levels.
-- Scans can only be started in the live workspace.
+- Starting or cancelling scans requires page edit access in the live workspace.
+  Editors with read access can view the live result from a draft workspace.
 - `scan.autoCreate` only creates single-page scans.
 
 
@@ -288,8 +343,8 @@ print the password.
 
 > Deprecated: the Page TSconfig keys `mod.mindfula11y_accessibility.scan.basicAuthUsername` /
 > `basicAuthPassword` still work as a fallback, per page tree and without `%env()%` support. Once
-> either key is set in the site configuration, the site configuration wins — an incomplete pair
-> sends no credentials rather than falling back to TSconfig.
+> either key exists in the site configuration, it takes precedence. If either value is
+> missing or blank, including an empty environment variable, the scanner receives no credentials.
 
 These credentials apply to the scanner only; for the structure analysis see
 [Structure analysis behind HTTP Basic Authentication](#structure-analysis-behind-http-basic-authentication).

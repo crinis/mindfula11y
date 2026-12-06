@@ -69,6 +69,17 @@ final readonly class PermissionService
     }
 
     /**
+     * Live scans can be started or cancelled by editors of their owning page.
+     *
+     * @param array<string, mixed> $pageRecord
+     */
+    public function canManageScan(array $pageRecord): bool
+    {
+        return $this->backendUserProvider->getAuthenticated()?->workspace === 0
+            && $this->checkRecordEditAccess('pages', $pageRecord);
+    }
+
+    /**
      * Whether the given table is workspace-aware.
      *
      * Schema API replacement for the deprecated BackendUtility workspace-enabled

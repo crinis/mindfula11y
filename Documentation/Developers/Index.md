@@ -488,3 +488,57 @@ After failed TYPO3 EXT:form validation, Mindful A11y prefixes the page title wit
   (USER_INT) form errors render after the cached page title. For the same reason, a title provider
   called from a form template does not work on both versions.
 - Client-side HTML5 validation needs no handling, because it causes no page load.
+
+## Updating custom integrations from 0.12.0
+
+Sites using the shipped module and its templates can follow the
+[installation upgrade steps](../Integrators/Index.md#upgrading-from-0120).
+The following changes affect site packages and extensions that call Mindful A11y directly.
+
+### Backend routes and JavaScript
+
+| Previous AJAX identifier | Current identifier | Method |
+| --- | --- | --- |
+| `mindfula11y_generatealttext` | `mindfula11y_alttext_generate` | POST |
+| `mindfula11y_createscan` | `mindfula11y_scan_create` | POST |
+| `mindfula11y_getscan` | `mindfula11y_scan_get` | GET |
+| `mindfula11y_cancelscan` | `mindfula11y_scan_cancel` | POST |
+
+Look up these IDs in `TYPO3.settings.ajaxUrls`. Failed requests return localized strings in
+`error.title` and `error.description`. Alt-text generation returns either `{"altText":"…"}`
+or `{"decorative":true}`. Leave the stored alternative text untouched when the model returns
+a decorative verdict and let the editor decide whether to mark the image decorative.
+
+Custom JavaScript using the extension's import map must update its imports. Paths below
+are relative to `@mindfulmarkup/mindfula11y/`.
+
+| Previous module | Current module | Named export |
+| --- | --- | --- |
+| `service/scan-service.js` | `service/scan/api.js` | `ScanApi` |
+| `service/alt-text-service.js` | `service/alt-text-api.js` | `AltTextApi` |
+| `service/record-service.js` | `service/record-api.js` | `RecordApi` |
+
+If your frontend middleware declares `before` or `after` dependencies on the old
+`mindfulmarkup/mindfula11y/disable-cache` or `mindfulmarkup/mindfula11y/disable-admin-panel`
+identifier, change the final segment to `structure-analysis-disable-cache` or
+`structure-analysis-disable-admin-panel`, respectively.
+
+### PHP integrations
+
+| Previous call or extension point | How to migrate |
+| --- | --- |
+| `GeneralModuleService` | Use `ModuleSettingsService` for Page TSconfig, `ModuleLabelService` for inline labels and `PagePreviewService` for visibility, localized page records and page URLs. Get the backend user from `BackendUserProvider::get()`. |
+| `isFileMetadataIgnored()` | `ModuleSettingsService::canConsiderFileMetadataAlternative()` returns **true** when the configuration permits inherited text **and** the editor may read it. Update the caller's condition accordingly. |
+| `shouldInvalidateScan()` and `getPageRecordByScanId()` | Use `ScanStateService::resolveEffectiveScanId()` to get the reusable ID or `null`, and `ScanStateService::getPageRecordByScanId()` for the owning page. |
+| `getScanBasicAuth($pageTsConfig)` | Call `ModuleSettingsService::getScanBasicAuth($pageId, $pageTsConfig)` so credentials resolve for the correct site. |
+| `PermissionService::getPageTreeIds()` | Inject `PageTreeIdResolver` and call its `getPageTreeIds()` method. |
+| Separate missing-alt listing and count calls | `AltTextFinderService::findAltlessFileReferencePage()` returns `items`, `total` and the actual `page`. Use its table filter for a table-specific listing. |
+| `AltTextGeneratorService::generate()` | Handle `null` on failure and read the text or decorative verdict from the returned `GeneratedAltText` on success. |
+| Subclasses of extension controllers and services | Several classes, including `ScanAjaxController` and `AltTextFinderService`, are now final. Replace subclasses of those classes with callers that inject the service they need. |
+| Custom heading ViewHelpers | Subclasses of `AbstractHeadingViewHelper` must implement `addAnalysisDataAttributes()`. The base class handles rendering. Check overrides of former record and cache helpers against the new class. |
+
+Create scan and alt-text demands through `ScanDemandFactory` and `AltTextDemandFactory`.
+When the factory returns a demand, call `DemandSignatureService::serialize()` before
+passing it to the browser. The signature is bound to the acting user and expires after
+15 minutes. An editor with an expired request must save any work and reload to obtain a
+fresh demand.

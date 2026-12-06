@@ -224,6 +224,18 @@ describe('Scan', () => {
         expect(view.renderRoot.querySelector('#ai-toggle-crawl')).not.toBeNull();
     });
 
+    it('shows a running scan without mutation controls when the editor has no demand', async () => {
+        loadScanMock.mockResolvedValue(makeResult(ScanStatus.Running));
+        const view = document.createElement('mindfula11y-scan');
+        view.scanId = 'running-scan';
+        document.body.append(view);
+        await settle(view);
+
+        expect(loadScanMock).toHaveBeenCalled();
+        expect(view.renderRoot.querySelector('[data-action="cancel"]')).toBeNull();
+        expect(view.renderRoot.querySelector('[data-action="trigger"]')).toBeNull();
+    });
+
     it('ignores the trigger while a scan is running', async () => {
         loadScanMock.mockResolvedValue(makeResult(ScanStatus.Running));
         const view = await mount('running-scan');

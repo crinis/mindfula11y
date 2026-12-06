@@ -243,7 +243,7 @@ function renderActions(
 ): TemplateResult | typeof nothing {
     const { demand, result, running, scanId, actionBusy, tab } = data;
 
-    if (demand === null && !running) {
+    if (demand === null) {
         return nothing;
     }
     // Mirrors the host's trigger guard (Scan.isTriggerBlocked()): while the
@@ -257,21 +257,14 @@ function renderActions(
     const triggerKey = `mindfula11y.scan.${tab === 'crawl' ? 'crawl.' : ''}${result !== null ? 'refresh' : 'start'}`;
 
     return html`<div class="actions">
-        ${
-            demand !== null
-                ? html`<button type="button" class="button" data-action="trigger" aria-disabled=${triggerBlocked ? 'true' : nothing} @click=${onTrigger}>
-                      ${
-                          actionBusy
-                              ? html`<typo3-backend-spinner size="small"></typo3-backend-spinner>`
-                              : html`<typo3-backend-icon
-                                    identifier=${result !== null ? 'actions-refresh' : 'actions-search'}
-                                    size="small"
-                                ></typo3-backend-icon>`
-}
-                      ${lll(actionBusy ? 'mindfula11y.scan.processing' : triggerKey)}
-                  </button>`
-                : nothing
-        }
+        <button type="button" class="button" data-action="trigger" aria-disabled=${triggerBlocked ? 'true' : nothing} @click=${onTrigger}>
+            ${
+                actionBusy
+                    ? html`<typo3-backend-spinner size="small"></typo3-backend-spinner>`
+                    : html`<typo3-backend-icon identifier=${result !== null ? 'actions-refresh' : 'actions-search'} size="small"></typo3-backend-icon>`
+            }
+            ${lll(actionBusy ? 'mindfula11y.scan.processing' : triggerKey)}
+        </button>
         ${
             running && scanId !== ''
                 ? html`<button type="button" class="button" data-action="cancel" aria-disabled=${actionBusy ? 'true' : nothing} @click=${onCancel}>

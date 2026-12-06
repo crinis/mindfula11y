@@ -72,7 +72,7 @@ final readonly class ExistingScanAuthorizationService
     {
         $pageRecord = $this->authorizeRead($scanId);
 
-        if (!$this->permissionService->checkRecordEditAccess('pages', $pageRecord)) {
+        if (!$this->permissionService->canManageScan($pageRecord)) {
             throw new ScanAuthorizationException('error.noPageAccess', 403);
         }
 

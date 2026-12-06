@@ -76,11 +76,13 @@ class CleanupScansCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
-        $seconds = (int)$input->getOption('seconds');
-
-        // A non-positive threshold would set the cutoff to "now" and wipe
-        // every stored scan ID site-wide — refuse instead of guessing.
-        if ($seconds <= 0) {
+        $value = trim((string)$input->getOption('seconds'));
+        // Allow zero-padded decimal input. Validate the entire value and PHP's
+        // integer range before using it as a cutoff for a site-wide UPDATE.
+        $seconds = filter_var(ctype_digit($value) ? ltrim($value, '0') : $value, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
+        if ($seconds === false) {
             $io->error('The --seconds option must be a positive integer.');
             return Command::INVALID;
         }

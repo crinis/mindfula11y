@@ -98,6 +98,13 @@ final class ModuleSettingsServiceTest extends AbstractAuthorizationTestCase
         self::assertNull($result);
     }
 
+    public function testExplicitlyBlankSiteCredentialsSuppressTsConfigFallback(): void
+    {
+        $this->writeScanBasicAuthSiteConfiguration(['username' => '', 'password' => '  ']);
+
+        self::assertNull($this->subject()->getScanBasicAuth(18, $this->scanTsConfig('ts-user', 'ts-secret')));
+    }
+
     public function testEnvPlaceholderResolvesInSiteConfiguration(): void
     {
         // Pins the contract the integrator documentation promises: secrets in

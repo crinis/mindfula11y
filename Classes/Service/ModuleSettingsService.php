@@ -281,14 +281,14 @@ final readonly class ModuleSettingsService
      */
     public function getScanBasicAuth(int $pageId, array $pageTsConfig): ?array
     {
-        $siteAuth = $this->getSiteConfigurationScanBasicAuth($pageId);
-        if ($siteAuth !== []) {
-            return count($siteAuth) === 2 ? $siteAuth : null;
+        $credentials = $this->getSiteConfigurationScanBasicAuth($pageId);
+        if ($credentials === []) {
+            $scan = $this->moduleTsConfig($pageTsConfig)['scan'] ?? [];
+            $credentials = ['username' => $scan['basicAuthUsername'] ?? null, 'password' => $scan['basicAuthPassword'] ?? null];
         }
 
-        $username = trim((string)($this->moduleTsConfig($pageTsConfig)['scan']['basicAuthUsername'] ?? ''));
-        $password = trim((string)($this->moduleTsConfig($pageTsConfig)['scan']['basicAuthPassword'] ?? ''));
-
+        $username = is_scalar($credentials['username'] ?? null) ? trim((string)$credentials['username']) : '';
+        $password = is_scalar($credentials['password'] ?? null) ? trim((string)$credentials['password']) : '';
         if ($username === '' || $password === '') {
             return null;
         }
@@ -299,7 +299,7 @@ final readonly class ModuleSettingsService
     /**
      * Read the scanner basic-auth credentials from the site configuration.
      *
-     * @return array{username?: string, password?: string} Empty when neither key is set (or the page has no site).
+     * @return array{username?: mixed, password?: mixed} Empty when neither key is present (or the page has no site).
      */
     private function getSiteConfigurationScanBasicAuth(int $pageId): array
     {
@@ -314,15 +314,7 @@ final readonly class ModuleSettingsService
             return [];
         }
 
-        $auth = [];
-        foreach (['username', 'password'] as $key) {
-            $value = $credentials[$key] ?? '';
-            if (is_scalar($value) && trim((string)$value) !== '') {
-                $auth[$key] = trim((string)$value);
-            }
-        }
-
-        return $auth;
+        return array_intersect_key($credentials, ['username' => true, 'password' => true]);
     }
 
     /**
