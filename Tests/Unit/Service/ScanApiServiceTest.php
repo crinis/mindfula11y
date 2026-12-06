@@ -403,26 +403,43 @@ final class ScanApiServiceTest extends TestCase
     public function reflectedCredentialsAreRedactedFromTheLogContext(): void
     {
         $logger = $this->recordingLogger();
+        $password = 'test/密"碼';
         $service = $this->serviceAnswering(400, json_encode([
             'title' => 'Bad token super-secret-api-token',
-            'detail' => 'Invalid request: {"password":"site-password-1234","token":"super-secret-api-token"}',
-            'errors' => [['field' => 'basicAuth.password', 'value' => 'site-password-1234']],
+            'detail' => 'Invalid request: ' . json_encode(['password' => $password], JSON_THROW_ON_ERROR),
+            'errors' => [['pointer' => '/username', 'message' => 'Invalid site-user', 'debug' => [$password => 42]]],
         ], JSON_THROW_ON_ERROR), $logger);
 
         try {
             $service->createScan(
                 ['https://example.com/'],
-                scanOptions: ['basicAuth' => ['username' => 'site-user', 'password' => 'site-password-1234']],
+                scanOptions: ['basicAuth' => ['username' => 'site-user', 'password' => $password]],
             );
             self::fail('the scanner rejection must surface as an exception');
-        } catch (\MindfulMarkup\MindfulA11y\Exception\ScanApiRequestException) {
+        } catch (\MindfulMarkup\MindfulA11y\Exception\ScanApiRequestException $exception) {
+            self::assertSame('Scanner API request failed with status 400: Bad token [redacted]', $exception->getMessage());
+            self::assertSame('Invalid request: {"password":"[redacted]"} /username: Invalid [redacted]', $exception->getProblemDetail());
         }
 
         self::assertCount(1, $logger->records);
-        $logged = json_encode($logger->records, JSON_THROW_ON_ERROR);
-        self::assertStringNotContainsString('super-secret-api-token', $logged, 'API token must not reach the log');
-        self::assertStringNotContainsString('site-password-1234', $logged, 'Basic Auth password must not reach the log');
-        self::assertStringContainsString('Invalid request', $logged, 'the diagnostic part survives');
+        $context = $logger->records[0]['context'];
+        self::assertSame('Bad token [redacted]', $context['problemTitle']);
+        self::assertSame('Invalid request: {"password":"[redacted]"}', $context['problemDetail']);
+        self::assertSame([['pointer' => '/username', 'message' => 'Invalid [redacted]']], $context['problemErrors']);
+    }
+
+    #[Test]
+    public function transportFailureRedactsRequestCredentialsFromTheLog(): void
+    {
+        $configuration = $this->createStub(ExtensionConfiguration::class);
+        $configuration->method('get')->willReturn(['scannerApiUrl' => 'https://scanner.example', 'scannerApiToken' => 'test-token']);
+        $transport = $this->createStub(RequestFactory::class);
+        $transport->method('request')->willThrowException(new \RuntimeException('Request rejected for test-token and test-pass'));
+        $logger = $this->recordingLogger();
+        $scanner = new ScanApiService(new ExtensionSettings($configuration), $transport, $logger);
+
+        self::assertNull($scanner->createScan(['https://example.com'], scanOptions: ['basicAuth' => ['password' => 'test-pass']]));
+        self::assertSame('Request rejected for [redacted] and [redacted]', $logger->records[0]['context']['exception']);
     }
 
     /**

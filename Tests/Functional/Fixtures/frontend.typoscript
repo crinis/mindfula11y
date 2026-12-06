@@ -6,6 +6,13 @@
 page = PAGE
 page.headerData.10 = TEXT
 page.headerData.10.value = <meta http-equiv=refresh content="60;url=https://example.com/elsewhere"><meta http-equiv=content-security-policy content="script-src 'none'">
+page.headerData.11 = TEXT
+page.headerData.11.value = <meta content="A > B" http-equiv="ReFrEsH"><meta name="annotation" data-http-equiv=refresh><meta http-equiv=refresh-interval content="5">
+# Core adds its preview badge at every literal </body>. Whitespace here
+# keeps that separate transformation out of the runner insertion fixture.
+page.headerData.12 = TEXT
+page.headerData.12.value = <script type="application/json">{"template":"</body ><meta http-equiv=refresh>"}</script>
+config.additionalHeaders.10.header = Refresh: 60
 page.10 = TEXT
 page.10.value = <main>Analysis target</main>
 

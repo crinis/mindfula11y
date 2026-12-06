@@ -110,21 +110,27 @@ final readonly class OpenAIService
 
         $data = json_decode($responseBody, true);
 
-        // Traverse output[*] (type==="message") -> content[*] (type==="output_text") -> text
-        foreach ($data['output'] ?? [] as $outputItem) {
-            if (($outputItem['type'] ?? '') === 'message') {
-                foreach ($outputItem['content'] ?? [] as $contentItem) {
-                    if (($contentItem['type'] ?? '') === 'output_text') {
-                        $text = $contentItem['text'] ?? null;
-                        if (is_string($text)) {
-                            return $text;
-                        }
-                        $this->logger->warning('OpenAI response carried non-string output text', [
-                            'model' => $model,
-                            'type' => get_debug_type($text),
-                        ]);
-                        return null;
-                    }
+        if (!is_array($data['output'] ?? null)) {
+            return null;
+        }
+        foreach ($data['output'] as $outputItem) {
+            if (($outputItem['type'] ?? null) !== 'message' || !is_array($outputItem['content'] ?? null)) {
+                continue;
+            }
+            foreach ($outputItem['content'] as $contentItem) {
+                if (($contentItem['type'] ?? null) !== 'output_text') {
+                    continue;
+                }
+                $text = $contentItem['text'] ?? null;
+                if (!is_string($text)) {
+                    $this->logger->warning('OpenAI response carried non-string output text', [
+                        'model' => $model,
+                        'type' => get_debug_type($text),
+                    ]);
+                    return null;
+                }
+                if (preg_match('/\S/u', $text) === 1) {
+                    return $text;
                 }
             }
         }

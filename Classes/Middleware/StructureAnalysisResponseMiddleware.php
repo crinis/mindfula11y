@@ -22,15 +22,16 @@ declare(strict_types=1);
 
 namespace MindfulMarkup\MindfulA11y\Middleware;
 
+use Masterminds\HTML5;
 use MindfulMarkup\MindfulA11y\Domain\Model\StructureAnalysisTicket;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use TYPO3\CMS\Core\Routing\PageArguments;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Utility\StringUtility;
-use TYPO3\CMS\Core\Routing\PageArguments;
 
 /** Converts a validated frontend response into an isolated iframe analysis document. */
 final readonly class StructureAnalysisResponseMiddleware implements MiddlewareInterface
@@ -117,36 +118,9 @@ final readonly class StructureAnalysisResponseMiddleware implements MiddlewareIn
             // inline element early (esbuild output currently contains none).
             str_ireplace('</script', '<\/script', $runnerScript),
         );
-        $content = (string)$response->getBody();
-        // An analysis response has its own CSP below. Remove meta policies and
-        // automatic refreshes that could block the runner or navigate the frame.
-        // The quote group must always participate: `(["\'])?` would make `\1` a
-        // backreference to a non-participating group, which PCRE never matches,
-        // silently exempting the unquoted attribute form.
-        $content = preg_replace(
-            '/<meta\b[^>]*http-equiv\s*=\s*(["\']?)(?:content-security-policy|refresh)\1[^>]*>/i',
-            '',
-            $content,
-        ) ?? $content;
-        // Insert via callback: a plain preg_replace() would parse the runner
-        // bundle's bytes as replacement syntax, turning e.g. a literal `\0`
-        // (present in the current build) into the matched `</body>` and
-        // corrupting the inline module.
-        $rewrittenContent = preg_replace_callback(
-            '/<\/body\s*>/i',
-            static fn(array $matches): string => $marker . $matches[0],
-            $content,
-            1,
-            $count,
-        );
-        if (!is_string($rewrittenContent)) {
-            // Fail closed: never ship the original frontend body without the
-            // hardened CSP below (its own scripts would run in the framed
-            // document). The minimal document still carries the runner so the
-            // analysis reports fast instead of timing out.
-            $rewrittenContent = '<!doctype html><html><body>' . $marker . '</body></html>';
-        } elseif ($count === 0) {
-            $rewrittenContent = $marker . $rewrittenContent;
+        $rewrittenContent = $this->prepareAnalysisHtml((string)$response->getBody(), $marker);
+        if ($rewrittenContent === null) {
+            return $this->hardener->createNonScriptedErrorResponse($ticket->backendOrigin);
         }
 
         $contentSecurityPolicy = "script-src 'nonce-{$nonce}' 'strict-dynamic'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'self'; frame-ancestors " . $ticket->backendOrigin;
@@ -154,4 +128,60 @@ final readonly class StructureAnalysisResponseMiddleware implements MiddlewareIn
             ->withBody($this->streamFactory->createStream($rewrittenContent));
     }
 
+    /**
+     * Keep the original document bytes and encoding. Only the two meta
+     * directives and the runner insertion point need rewriting.
+     */
+    private function prepareAnalysisHtml(string $html, string $marker): ?string
+    {
+        // A tag ends outside quoted attribute values. Skip comments and raw
+        // text by their closing delimiter so literal markup in them is inert.
+        $tokens = <<<'REGEX'
+            ~ <!-- | <!\[CDATA\[ | <(?<name>/?[a-z][^\s/>]*|[!?]) (?: [^>"']++ | "[^"]*+" | '[^']*+' )*+ > ~ix
+            REGEX;
+        $parser = new HTML5();
+        $result = '';
+        $copied = $offset = 0;
+        $inserted = false;
+        $fallbackOffset = 0;
+        while (($match = preg_match($tokens, $html, $token, PREG_OFFSET_CAPTURE, $offset)) === 1) {
+            [$tag, $start] = $token[0];
+            $offset = $start + strlen($tag);
+            $name = strtolower($token['name'][0] ?? '');
+            if ($name === '') {
+                $end = $tag === '<!--' ? '~--!?>~' : '~\]\]>~';
+                if (!preg_match($end, $html, $close, PREG_OFFSET_CAPTURE, $offset)) {
+                    break;
+                }
+                $offset = $close[0][1] + strlen($close[0][0]);
+            } elseif (in_array($name, ['script', 'style', 'title', 'textarea', 'iframe', 'noscript', 'noembed', 'noframes', 'xmp'], true)) {
+                if (!preg_match("~</$name(?=[\\s/>])~i", $html, $close, PREG_OFFSET_CAPTURE, $offset)) {
+                    break;
+                }
+                $offset = $close[0][1];
+            } elseif ($copied === 0 && $name === '!' && preg_match('~^<!doctype\s~i', $tag)) {
+                $fallbackOffset = $offset;
+            } elseif ($name === 'meta' && stripos($tag, 'http-equiv') !== false) {
+                $meta = $parser->loadHTMLFragment($tag)->firstChild;
+                if ($meta instanceof \DOMElement
+                    && in_array(strtolower($meta->getAttribute('http-equiv')), ['refresh', 'content-security-policy'], true)
+                ) {
+                    $result .= substr($html, $copied, $start - $copied);
+                    $copied = $offset;
+                }
+            } elseif ($name === '/body' && !$inserted) {
+                $result .= substr($html, $copied, $start - $copied) . $marker;
+                $copied = $start;
+                $inserted = true;
+            }
+        }
+
+        if ($match === false) {
+            return null;
+        }
+        $result .= substr($html, $copied);
+        // An omitted </body> is valid. Keep the doctype in front of the runner
+        // so the analysis uses the same layout mode as the original page.
+        return $inserted ? $result : substr_replace($result, $marker, $fallbackOffset, 0);
+    }
 }

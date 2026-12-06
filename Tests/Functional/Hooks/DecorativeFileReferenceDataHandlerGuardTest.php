@@ -44,7 +44,8 @@ use TYPO3\CMS\Core\SysLog\Error as SystemLogErrorClassification;
  *  - copy/localize cases only (DecorativeCopySupplement.csv): reference 702,
  *    decorative with empty alternative/title, on tt_content 702 (page 10)
  *  - user 2 full editor (workspace 1 member), user 4 no tt_content modify,
- *    user 5 no exclude fields, user 20 only the decorative grant.
+ *    user 5 no exclude fields, user 20 may toggle decorative but cannot edit alternative/title.
+ *    Users 2 and 20 can set the language of content and file references when localizing.
  */
 final class DecorativeFileReferenceDataHandlerGuardTest extends AbstractAuthorizationTestCase
 {
@@ -174,7 +175,7 @@ final class DecorativeFileReferenceDataHandlerGuardTest extends AbstractAuthoriz
     }
 
     /**
-     * User 20 holds ONLY the decorative exclude-field grant. DataHandler would
+     * User 20 can edit the decorative flag, but neither adjacent text field. DataHandler would
      * store the toggle but silently drop the guard's injected blanks for the
      * ungranted alternative/title fields, leaving a decorative reference that
      * still renders its stored alternative text. The guard must reject the

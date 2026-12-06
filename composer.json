@@ -1,6 +1,6 @@
 {
     "name": "mindfulmarkup/mindfula11y",
-    "description": "Find and fix accessibility issues in TYPO3: missing-alt detection and AI alt-text generation, decorative-image controls, heading/landmark checks, axe-core scans with optional AI audits, semantic Fluid ViewHelpers, and accessible form-validation feedback.",
+    "description": "Accessibility Toolkit - Find and fix accessibility issues in TYPO3: missing-alt detection and AI alt-text generation, decorative-image controls, heading/landmark checks, axe-core scans with optional AI audits, semantic Fluid ViewHelpers, and accessible form-validation feedback.",
     "type": "typo3-cms-extension",
     "license": ["GPL-2.0-or-later"],
     "authors": [
@@ -16,6 +16,7 @@
     },
     "require": {
         "php": ">=8.2 <8.5",
+        "masterminds/html5": "^2.10.0",
         "typo3/cms-core": "~13.4.18 || ^14.3",
         "typo3/cms-backend": "~13.4.18 || ^14.3",
         "typo3/cms-fluid": "~13.4.18 || ^14.3",
@@ -48,7 +49,11 @@
     },
     "extra": {
         "typo3/cms": {
-            "extension-key": "mindfula11y"
+            "extension-key": "mindfula11y",
+            "version": "0.12.0",
+            "Package": {
+                "providesPackages": {}
+            }
         }
     },
     "config": {

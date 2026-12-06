@@ -64,7 +64,7 @@ abstract class AbstractAuthorizationTestCase extends FunctionalTestCase
         __DIR__ . '/Fixtures/Extensions/a11y_test',
     ];
 
-    protected array $coreExtensionsToLoad = ['workspaces'];
+    protected array $coreExtensionsToLoad = ['install', 'workspaces'];
 
     protected function setUp(): void
     {

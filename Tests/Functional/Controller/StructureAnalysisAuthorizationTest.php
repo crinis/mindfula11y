@@ -22,6 +22,7 @@ use MindfulMarkup\MindfulA11y\Service\StructureAnalysisTicketService;
 use MindfulMarkup\MindfulA11y\Tests\Functional\AbstractAuthorizationTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use TYPO3\CMS\Core\Cache\CacheManager;
+use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Versioning\VersionState;
 
@@ -472,7 +473,10 @@ final class StructureAnalysisAuthorizationTest extends AbstractAuthorizationTest
         $this->getConnectionPool()->getConnectionForTable('be_groups')
             ->update('be_groups', ['groupMods' => ''], ['uid' => 1]);
 
+        $context = $this->get(Context::class);
+        $previousUser = $context->getAspect('backend.user');
         self::assertFalse($this->authorizationService()->isTicketHolderAuthorized($ticket));
+        self::assertSame($previousUser, $context->getAspect('backend.user'));
     }
 
     public function testTicketHolderIsDeniedWhenStructureFeaturesAreDisabledAfterIssuance(): void
@@ -511,7 +515,11 @@ final class StructureAnalysisAuthorizationTest extends AbstractAuthorizationTest
         );
         GeneralUtility::makeInstance(CacheManager::class)->getCache('runtime')->flush();
 
+        $context = $this->get(Context::class);
+        $context->unsetAspect('backend.user');
+        $anonymousUser = $context->getAspect('backend.user');
         self::assertTrue($this->authorizationService()->isTicketHolderAuthorized($ticket));
+        self::assertSame($anonymousUser, $context->getAspect('backend.user'));
     }
 
     /**

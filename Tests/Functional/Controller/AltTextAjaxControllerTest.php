@@ -992,7 +992,14 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
             'sys_language_uid' => $languageUid,
             'alternative' => '',
         ]);
-        $connectionPool->getConnectionForTable('pages')->update('pages', ['media' => 1], ['uid' => $pageUid]);
+        // A translation with its own media must opt out of inheriting the
+        // parent's files. Otherwise DataHandler removes this local reference
+        // as soon as the translated page is saved.
+        $pageFields = ['media' => 1];
+        if ($languageUid > 0) {
+            $pageFields['l10n_state'] = '{"media":"custom"}';
+        }
+        $connectionPool->getConnectionForTable('pages')->update('pages', $pageFields, ['uid' => $pageUid]);
         $groups = $connectionPool->getConnectionForTable('be_groups');
         foreach ([1, 5, 9] as $groupUid) {
             $group = $groups->select(['non_exclude_fields'], 'be_groups', ['uid' => $groupUid])->fetchAssociative();

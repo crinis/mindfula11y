@@ -18,6 +18,7 @@ use MindfulMarkup\MindfulA11y\Tca\VersionedRecord;
 use TYPO3\CMS\Backend\Module\ModuleProvider;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
+use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Type\Bitmask\Permission;
 use TYPO3\CMS\Core\Utility\ExtensionManagementUtility;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
@@ -28,6 +29,7 @@ final readonly class StructureAnalysisAuthorizationService
     private const MODULE_IDENTIFIER = PermissionService::MODULE_NAME;
 
     public function __construct(
+        private Context $context,
         private ModuleProvider $moduleProvider,
         private ModuleSettingsService $moduleSettingsService,
         private PagePreviewService $pagePreviewService,
@@ -48,6 +50,8 @@ final readonly class StructureAnalysisAuthorizationService
             return false;
         }
 
+        // fetchGroupData() can install the ticket holder on the shared frontend context.
+        $previousUser = $this->context->getAspect('backend.user');
         try {
             $backendUser = GeneralUtility::makeInstance(BackendUserAuthentication::class);
             $backendUser->setBeUserByUid($ticket->backendUserId);
@@ -61,13 +65,14 @@ final readonly class StructureAnalysisAuthorizationService
             if (!$backendUser->setTemporaryWorkspace($ticket->workspaceId)) {
                 return false;
             }
+
+            $page = $this->authorizePage($backendUser, $ticket->pageId, $ticket->languageId, $ticket->workspaceId);
+            return $page !== null && $this->matchesCurrentScope($backendUser, $ticket, $page);
         } catch (\Throwable) {
             return false;
+        } finally {
+            $this->context->setAspect('backend.user', $previousUser);
         }
-
-        $page = $this->authorizePage($backendUser, $ticket->pageId, $ticket->languageId, $ticket->workspaceId);
-
-        return $page !== null && $this->matchesCurrentScope($backendUser, $ticket, $page);
     }
 
     /**

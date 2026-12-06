@@ -35,6 +35,8 @@ use TYPO3Fluid\Fluid\View\TemplateView;
  */
 final class HeadingViewHelperTest extends FunctionalTestCase
 {
+    protected array $coreExtensionsToLoad = ['install'];
+
     protected array $testExtensionsToLoad = [
         'mindfulmarkup/mindfula11y',
         // Provides tx_a11ytest_content: a custom heading-bearing table WITHOUT
@@ -230,7 +232,7 @@ final class HeadingViewHelperTest extends FunctionalTestCase
     #[Test]
     public function integerRelationIdentifiersAreAccepted(): void
     {
-        // Fluid v2 (TYPO3 13) passes integer variable values (e.g. {data.uid})
+        // Fluid v4 (TYPO3 13) passes integer variable values (e.g. {data.uid})
         // into string-typed arguments uncast; the ViewHelpers must cast at the
         // registry boundary instead of throwing a TypeError.
         $context = $this->get(RenderingContextFactory::class)->create();

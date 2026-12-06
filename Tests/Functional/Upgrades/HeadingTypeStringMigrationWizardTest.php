@@ -30,6 +30,8 @@ final class HeadingTypeStringMigrationWizardTest extends FunctionalTestCase
     private const OLD_FIELD = 'tx_mindfula11y_headinglevel';
     private const NEW_FIELD = 'tx_mindfula11y_headingtype';
 
+    protected array $coreExtensionsToLoad = ['install'];
+
     protected array $testExtensionsToLoad = [
         'mindfulmarkup/mindfula11y',
     ];

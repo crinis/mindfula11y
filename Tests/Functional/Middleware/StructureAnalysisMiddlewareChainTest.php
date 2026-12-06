@@ -19,6 +19,7 @@ use MindfulMarkup\MindfulA11y\Tests\Functional\AbstractAuthorizationTestCase;
 use Psr\Http\Message\ResponseInterface;
 use TYPO3\CMS\Core\Cache\Backend\FileBackend;
 use TYPO3\CMS\Core\Cache\CacheManager;
+use TYPO3\CMS\Core\Context\Context;
 use TYPO3\TestingFramework\Core\Functional\Framework\Frontend\InternalRequest;
 
 /**
@@ -91,6 +92,7 @@ final class StructureAnalysisMiddlewareChainTest extends AbstractAuthorizationTe
         self::assertIsString($url);
         self::assertNotSame('', $url);
         unset($GLOBALS['BE_USER'], $GLOBALS['TYPO3_REQUEST']);
+        $this->get(Context::class)->unsetAspect('backend.user');
 
         return $url;
     }
@@ -140,16 +142,29 @@ final class StructureAnalysisMiddlewareChainTest extends AbstractAuthorizationTe
      */
     public function testPageSuppliedHttpEquivMetaTagsAreStrippedFromTheAnalysisDocument(): void
     {
-        $plain = (string)$this->executeFrontendSubRequest(new InternalRequest('https://example.com/editable'))->getBody();
-        self::assertStringContainsString('http-equiv=refresh', $plain, 'fixture guard: the plain page must render the meta tags');
-        self::assertStringContainsString('http-equiv=content-security-policy', $plain, 'fixture guard: the plain page must render the meta tags');
+        $plain = $this->executeFrontendSubRequest(new InternalRequest('https://example.com/editable'));
+        $plainBody = (string)$plain->getBody();
+        $response = $this->executeFrontendSubRequest(new InternalRequest($this->issueAnalysisUrl(10)));
+        $body = (string)$response->getBody();
 
-        $url = $this->issueAnalysisUrl(10);
-        $body = (string)$this->executeFrontendSubRequest(new InternalRequest($url))->getBody();
-
-        self::assertStringContainsString(self::RUNNER_MARKER, $body, 'the analysis runner must be injected');
-        self::assertStringNotContainsString('http-equiv=refresh', $body, 'an unquoted meta refresh must not survive into the analysis document');
-        self::assertStringNotContainsString('http-equiv=content-security-policy', $body, 'an unquoted meta CSP must not survive into the analysis document');
+        self::assertSame('60', $plain->getHeaderLine('Refresh'));
+        self::assertFalse($response->hasHeader('Refresh'));
+        foreach ([
+            '<meta http-equiv=refresh content=',
+            '<meta http-equiv=content-security-policy content=',
+            '<meta content="A > B" http-equiv="ReFrEsH">',
+        ] as $directive) {
+            self::assertStringContainsString($directive, $plainBody);
+            self::assertStringNotContainsString($directive, $body);
+        }
+        foreach ([
+            '<meta name="annotation" data-http-equiv=refresh>',
+            '<meta http-equiv=refresh-interval content="5">',
+            '<script type="application/json">{"template":"</body ><meta http-equiv=refresh>"}</script>',
+        ] as $ordinaryMarkup) {
+            self::assertStringContainsString($ordinaryMarkup, $body);
+        }
+        self::assertSame(1, substr_count($body, self::RUNNER_MARKER));
     }
 
     public function testTamperedTicketFallsBackToPublicRendering(): void

@@ -23,6 +23,8 @@ use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
  */
 final class InfrastructureSmokeTest extends FunctionalTestCase
 {
+    protected array $coreExtensionsToLoad = ['install'];
+
     protected array $testExtensionsToLoad = ['mindfulmarkup/mindfula11y'];
 
     public function testExtensionServicesAreWired(): void

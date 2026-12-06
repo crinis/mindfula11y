@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to release (x.y.z — CHANGELOG section and ext_emconf version must already match)'
+        description: 'Version to release (x.y.z — changelog and extension metadata must already match)'
         required: true
         type: string
 
@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Validate version, tag, changelog and ext_emconf
+      - name: Validate version, tag, changelog and extension metadata
         env:
           VERSION: ${{ inputs.version }}
         run: |
@@ -44,6 +44,10 @@ jobs:
           fi
           if ! grep -q "^## \[$VERSION\]" CHANGELOG.md; then
             echo "::error::CHANGELOG.md has no '## [$VERSION]' section — rename [Unreleased] before releasing."
+            exit 1
+          fi
+          if ! jq -e --arg version "$VERSION" '.extra["typo3/cms"].version == $version' composer.json >/dev/null; then
+            echo "::error::Set extra.typo3/cms.version to $VERSION in composer.json before releasing."
             exit 1
           fi
           if ! grep -Fq "'version' => '$VERSION'" ext_emconf.php; then

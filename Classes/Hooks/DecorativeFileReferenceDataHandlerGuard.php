@@ -137,7 +137,7 @@ final class DecorativeFileReferenceDataHandlerGuard
                 $table,
                 MathUtility::canBeInterpretedAsInteger($id) ? (int)$id : 0,
                 MathUtility::canBeInterpretedAsInteger($id) ? SystemLogDatabaseAction::UPDATE : SystemLogDatabaseAction::INSERT,
-                0,
+                null,
                 $isDuplicate ? SystemLogErrorClassification::MESSAGE : SystemLogErrorClassification::USER_ERROR,
                 $isDuplicate
                     ? 'Decorative flag not carried over to the copied or translated file reference: a decorative reference keeps its alternative and title fields empty, which requires access to both fields.'
@@ -183,11 +183,11 @@ final class DecorativeFileReferenceDataHandlerGuard
      * Updates arrive here with the flag only when the save switches it on,
      * which the pre-process pass already vetted and blanked for.
      *
-     * @param array<string, mixed> $fieldArray
+     * An earlier hook may set the field array to null to cancel the save.
      */
-    public function processDatamap_postProcessFieldArray(string $status, string $table, int|string $id, array &$fieldArray, DataHandler $dataHandler): void
+    public function processDatamap_postProcessFieldArray(string $status, string $table, int|string $id, mixed &$fieldArray, DataHandler $dataHandler): void
     {
-        if ($table !== 'sys_file_reference' || empty($fieldArray[self::FIELD_NAME])) {
+        if ($table !== 'sys_file_reference' || !is_array($fieldArray) || empty($fieldArray[self::FIELD_NAME])) {
             return;
         }
 
@@ -204,7 +204,7 @@ final class DecorativeFileReferenceDataHandlerGuard
                     $table,
                     MathUtility::canBeInterpretedAsInteger($id) ? (int)$id : 0,
                     $action,
-                    0,
+                    null,
                     SystemLogErrorClassification::MESSAGE,
                     'Decorative default not applied to the file reference: a decorative reference keeps its alternative and title fields empty, which requires access to the decorative flag and both fields.'
                 );
@@ -250,7 +250,7 @@ final class DecorativeFileReferenceDataHandlerGuard
                 $table,
                 MathUtility::canBeInterpretedAsInteger($id) ? (int)$id : 0,
                 $action,
-                0,
+                null,
                 SystemLogErrorClassification::MESSAGE,
                 'Submitted {fields} emptied: the file reference is decorative, so it keeps these fields empty.',
                 null,

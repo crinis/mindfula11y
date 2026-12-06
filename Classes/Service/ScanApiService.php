@@ -113,36 +113,28 @@ final readonly class ScanApiService
     }
 
     /**
-     * Replace every secret value a request carried with a marker.
+     * strtr() uses the longest match in a single pass, so overlapping
+     * credentials cannot rewrite each other or the replacement marker.
+     * Include the JSON wire spelling for diagnostics quoting the request body.
      *
-     * Upstream text (problem details, raw bodies) may echo a request that
-     * carried this installation's API token and, for a scan, the site's Basic
-     * Auth credentials — an upstream that reflects its input back in a
-     * validation error would otherwise hand those to whoever reads the text.
-     * Applied to the editor-facing message and to the log alike: log files are
-     * read by more people than the extension configuration.
-     *
-     * @param array<mixed> $requestSecrets Secret values this request carried, in any shape the caller holds them.
+     * @param array<mixed> $requestSecrets Credentials carried by this request.
+     * @return array<int|string, string>
      */
-    private function redactSecrets(string $text, array $requestSecrets): string
+    private function secretReplacements(array $requestSecrets): array
     {
-        $secrets = array_filter(
-            [...array_values($requestSecrets), $this->getApiToken()],
-            // Non-strings cannot appear verbatim in the text. Length is
-            // deliberately no criterion: a short staging password is still a
-            // credential, and over-redaction beats leaking it.
-            static fn(mixed $secret): bool => is_string($secret) && $secret !== '',
-        );
-        // strtr() replaces in a single pass, preferring the longest match, so a
-        // secret contained in another (e.g. the username inside a derived
-        // password) cannot break the longer match, and a short secret cannot
-        // match inside an already inserted "[redacted]". The same single-pass
-        // property means a text must never be redacted twice.
-        if ($secrets === []) {
-            return $text;
+        $replacements = [];
+        foreach ([...array_values($requestSecrets), $this->getApiToken()] as $secret) {
+            if (!is_string($secret) || $secret === '') {
+                continue;
+            }
+            $replacements[$secret] = '[redacted]';
+            $encoded = json_encode($secret);
+            if ($encoded !== false) {
+                $replacements[substr($encoded, 1, -1)] = '[redacted]';
+            }
         }
 
-        return strtr($text, array_fill_keys($secrets, '[redacted]'));
+        return $replacements;
     }
 
     /**
@@ -153,25 +145,19 @@ final readonly class ScanApiService
      * generic message. For a validation failure the `detail` is only "One or
      * more fields failed validation." and the actionable text sits in
      * `errors[]` as `{pointer, message}` — appended as "pointer: message".
-     * Every piece is redacted (see redactSecrets()) before it is shortened, and
+     * Every piece has already been redacted by parseProblemDetails(), and
      * the whole is length-bounded so an error page cannot become a channel for
      * bulk upstream output. Shortening cuts the middle: the scanner names what
      * failed first and the remedy last (blocked URLs, then how to allow them).
      *
-     * @param array<mixed> $errors The problem's `errors` member.
-     * @param array<mixed> $requestSecrets Secret values this request carried, in any shape the caller holds them.
+     * @param list<array{pointer: string, message: string}> $errors
      */
-    private function toClientSafeDetail(string $detail, array $errors, array $requestSecrets = []): string
+    private function toClientSafeDetail(string $detail, array $errors): string
     {
-        $parts = $detail !== '' ? [$this->redactSecrets($detail, $requestSecrets)] : [];
-        foreach ($errors as $error) {
-            $message = is_array($error) && is_string($error['message'] ?? null) ? trim($error['message']) : '';
-            if ($message === '') {
-                continue;
-            }
-            $pointer = is_string($error['pointer'] ?? null) ? trim($error['pointer']) : '';
+        $parts = $detail !== '' ? [$detail] : [];
+        foreach ($errors as ['pointer' => $pointer, 'message' => $message]) {
             $parts[] = $this->shortenInTheMiddle(
-                $this->redactSecrets($pointer !== '' ? $pointer . ': ' . $message : $message, $requestSecrets),
+                $pointer !== '' ? $pointer . ': ' . $message : $message,
                 self::MAX_CLIENT_FIELD_ERROR_LENGTH,
             );
         }
@@ -194,21 +180,30 @@ final readonly class ScanApiService
     }
 
     /**
-     * Decode the RFC 9457 problem details of an error response.
+     * Read only the documented upstream fields and redact them before any
+     * caller can log them or pass them on in an exception.
      *
-     * @return array{title: string, detail: string, errors: array} Empty strings/array when the body is not problem+json.
+     * @param array<mixed> $requestSecrets
+     * @return array{title: string, detail: string, errors: list<array{pointer: string, message: string}>}
      */
-    private function parseProblemDetails(ResponseInterface $response): array
+    private function parseProblemDetails(ResponseInterface $response, array $requestSecrets): array
     {
-        $problem = ['title' => '', 'detail' => '', 'errors' => []];
         $data = json_decode((string)$response->getBody(), true);
-        if (!is_array($data)) {
-            return $problem;
+        $replacements = $this->secretReplacements($requestSecrets);
+        $redact = static fn(mixed $value): string => is_string($value) ? strtr($value, $replacements) : '';
+        $errors = [];
+        foreach (is_array($data['errors'] ?? null) ? $data['errors'] : [] as $error) {
+            $message = trim($redact($error['message'] ?? null));
+            if ($message !== '') {
+                $errors[] = ['pointer' => trim($redact($error['pointer'] ?? null)), 'message' => $message];
+            }
         }
-        $problem['title'] = is_string($data['title'] ?? null) ? $data['title'] : '';
-        $problem['detail'] = is_string($data['detail'] ?? null) ? $data['detail'] : '';
-        $problem['errors'] = is_array($data['errors'] ?? null) ? $data['errors'] : [];
-        return $problem;
+
+        return [
+            'title' => $redact($data['title'] ?? null),
+            'detail' => $redact($data['detail'] ?? null),
+            'errors' => $errors,
+        ];
     }
 
     /**
@@ -220,10 +215,17 @@ final readonly class ScanApiService
      *
      * @param array<string, mixed> $options Request options merged over the defaults; an explicit 'headers' entry wins per header name.
      * @param array<string, mixed> $logContext Context added to every log entry for this request.
+     * @param array<mixed> $requestSecrets Credentials to redact from transport errors.
      * @return ResponseInterface|null Null when unconfigured or on a network-level failure (both logged).
      */
-    private function sendRequest(string $path, string $method, array $options, array $logContext, string $failureMessage): ?ResponseInterface
-    {
+    private function sendRequest(
+        string $path,
+        string $method,
+        array $options,
+        array $logContext,
+        string $failureMessage,
+        array $requestSecrets = [],
+    ): ?ResponseInterface {
         if (!$this->isConfigured()) {
             $this->logger->error('Accessibility scanner API is not configured');
             return null;
@@ -243,7 +245,7 @@ final readonly class ScanApiService
         try {
             return $this->requestFactory->request($this->getApiBaseUrl() . $path, $method, $options);
         } catch (\Exception $e) {
-            $this->logger->error($failureMessage, ['exception' => $e->getMessage()] + $logContext);
+            $this->logger->error($failureMessage, ['exception' => strtr($e->getMessage(), $this->secretReplacements($requestSecrets))] + $logContext);
             return null;
         }
     }
@@ -271,7 +273,7 @@ final readonly class ScanApiService
         throw new ScanApiRequestException(
             $response->getStatusCode(),
             $problem['title'],
-            $this->toClientSafeDetail($problem['detail'], $problem['errors'], $requestSecrets),
+            $this->toClientSafeDetail($problem['detail'], $problem['errors']),
             $this->parseRetryAfter($response),
         );
     }
@@ -300,12 +302,9 @@ final readonly class ScanApiService
     /**
      * Decode, log, and return the problem details of a failed response.
      *
-     * Only the logged copy is redacted; the returned details stay raw so the
-     * editor-facing message is redacted exactly once (see redactSecrets()).
-     *
      * @param array<string, mixed> $logContext
      * @param array<mixed> $requestSecrets Credentials this request carried, redacted from the log.
-     * @return array{title: string, detail: string, errors: array}
+     * @return array{title: string, detail: string, errors: list<array{pointer: string, message: string}>}
      */
     private function logProblem(
         ResponseInterface $response,
@@ -314,18 +313,12 @@ final readonly class ScanApiService
         string $level = 'error',
         array $requestSecrets = [],
     ): array {
-        $problem = $this->parseProblemDetails($response);
-        $loggedErrors = $problem['errors'];
-        array_walk_recursive($loggedErrors, function (mixed &$value) use ($requestSecrets): void {
-            if (is_string($value)) {
-                $value = $this->redactSecrets($value, $requestSecrets);
-            }
-        });
+        $problem = $this->parseProblemDetails($response, $requestSecrets);
         $this->logger->log($level, $message, $logContext + [
             'status' => $response->getStatusCode(),
-            'problemTitle' => $this->redactSecrets($problem['title'], $requestSecrets),
-            'problemDetail' => $this->redactSecrets($problem['detail'], $requestSecrets),
-            'problemErrors' => $loggedErrors,
+            'problemTitle' => $problem['title'],
+            'problemDetail' => $problem['detail'],
+            'problemErrors' => $problem['errors'],
         ]);
 
         return $problem;
@@ -349,7 +342,7 @@ final readonly class ScanApiService
                 // Capped: a misbehaving endpoint may answer with a full HTML
                 // error page that must not land in the log verbatim. Redacted
                 // before capping, so a cut cannot split a secret past redaction.
-                'body' => mb_substr($this->redactSecrets($body, $requestSecrets), 0, 2048),
+                'body' => mb_substr(strtr($body, $this->secretReplacements($requestSecrets)), 0, 2048),
             ]);
             return null;
         }
@@ -419,6 +412,7 @@ final readonly class ScanApiService
             return null;
         }
 
+        $requestSecrets = (array)($scanOptions['basicAuth'] ?? []);
         $response = $this->sendRequest(
             '/scans',
             'POST',
@@ -428,12 +422,12 @@ final readonly class ScanApiService
             ],
             [],
             'Exception while creating scan',
+            $requestSecrets,
         );
         if (null === $response) {
             return null;
         }
 
-        $requestSecrets = (array)($scanOptions['basicAuth'] ?? []);
         if ($response->getStatusCode() !== 201) {
             // This request carried the site's Basic Auth credentials, so they
             // join the redaction set for the editor-facing message and the log.

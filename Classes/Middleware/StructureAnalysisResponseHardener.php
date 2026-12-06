@@ -46,6 +46,7 @@ final readonly class StructureAnalysisResponseHardener
             ->withoutHeader('Content-Length')
             ->withoutHeader('Content-Security-Policy')
             ->withoutHeader('Content-Security-Policy-Report-Only')
+            ->withoutHeader('Refresh')
             ->withoutHeader('X-Frame-Options')
             ->withHeader('Content-Security-Policy', $contentSecurityPolicy)
             ->withHeader('Cache-Control', 'private, no-store')

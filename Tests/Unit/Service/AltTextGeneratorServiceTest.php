@@ -108,6 +108,12 @@ final class AltTextGeneratorServiceTest extends TestCase
         self::assertSame('', $result->altText);
     }
 
+    #[Test]
+    public function blankModelAnswerFailsGeneration(): void
+    {
+        self::assertNull($this->serviceAnswering(" \n\t\u{00a0}")->generate($this->imageFile()));
+    }
+
     /**
      * Only the verdict on its own counts: a description mentioning the word
      * is a text, and is returned verbatim.

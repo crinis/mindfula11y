@@ -18,6 +18,7 @@ use MindfulMarkup\MindfulA11y\EventListener\AddOverviewToPageModule;
 use MindfulMarkup\MindfulA11y\Tests\Functional\AbstractAuthorizationTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ServerRequestInterface;
+use TYPO3\CMS\Backend\Context\PageContextFactory;
 use TYPO3\CMS\Backend\Controller\Event\ModifyPageLayoutContentEvent;
 use TYPO3\CMS\Backend\Module\ModuleData;
 use TYPO3\CMS\Backend\Module\ModuleProvider;
@@ -65,9 +66,16 @@ final class AddOverviewToPageModuleTest extends AbstractAuthorizationTestCase
     #[DataProvider('moduleDataProvider')]
     public function testCardFollowsThePageModuleLanguage(array $moduleProperties, int $expectedLanguageId): void
     {
-        $this->logInBackendUser(2);
+        $user = $this->logInBackendUser(2);
         $request = $this->buildPageModuleRequest(10, $moduleProperties);
-        $event = new ModifyPageLayoutContentEvent($request, $this->get(ModuleTemplateFactory::class)->create($request));
+        $view = $this->get(ModuleTemplateFactory::class)->create($request);
+        if (method_exists(ModifyPageLayoutContentEvent::class, 'getPageContext')) {
+            $languageIds = $moduleProperties['languages'] ?? [max(0, $moduleProperties['language'] ?? 0)];
+            $pageContext = $this->get(PageContextFactory::class)->createWithLanguages($request, 10, $languageIds, $user);
+            $event = new ModifyPageLayoutContentEvent($request, $view, $pageContext);
+        } else {
+            $event = new ModifyPageLayoutContentEvent($request, $view);
+        }
 
         $this->get(AddOverviewToPageModule::class)($event);
 

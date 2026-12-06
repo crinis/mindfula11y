@@ -98,11 +98,13 @@ final class ScanStateDataHandlerGuard
      * TSconfig entry could otherwise seed a chosen scan id onto every new
      * page — and the scan id is the authorization anchor for existing scans.
      *
-     * @param array<string, mixed> $fieldArray
+     * An earlier hook may set the field array to null to cancel the save.
      */
-    public function processDatamap_postProcessFieldArray(string $status, string $table, int|string $id, array &$fieldArray, DataHandler $dataHandler): void
+    public function processDatamap_postProcessFieldArray(string $status, string $table, int|string $id, mixed &$fieldArray, DataHandler $dataHandler): void
     {
-        $this->stripScanStateFields($fieldArray, $table, $id, $dataHandler);
+        if (is_array($fieldArray)) {
+            $this->stripScanStateFields($fieldArray, $table, $id, $dataHandler);
+        }
     }
 
     /**

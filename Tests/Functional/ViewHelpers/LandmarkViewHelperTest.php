@@ -32,6 +32,8 @@ use TYPO3Fluid\Fluid\View\TemplateView;
  */
 final class LandmarkViewHelperTest extends FunctionalTestCase
 {
+    protected array $coreExtensionsToLoad = ['install'];
+
     protected array $testExtensionsToLoad = [
         'mindfulmarkup/mindfula11y',
     ];

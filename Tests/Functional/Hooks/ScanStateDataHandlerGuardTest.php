@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace MindfulMarkup\MindfulA11y\Tests\Functional\Hooks;
 
+use MindfulMarkup\MindfulA11y\Hooks\DecorativeFileReferenceDataHandlerGuard;
 use MindfulMarkup\MindfulA11y\Hooks\ScanStateDataHandlerGuard;
 use MindfulMarkup\MindfulA11y\Service\ScanStateService;
 use MindfulMarkup\MindfulA11y\Tests\Functional\AbstractAuthorizationTestCase;
@@ -33,6 +34,16 @@ use TYPO3\CMS\Core\DataHandling\DataHandler;
  */
 final class ScanStateDataHandlerGuardTest extends AbstractAuthorizationTestCase
 {
+    public function testPostProcessingPreservesAnEarlierHooksCancelledSave(): void
+    {
+        $fields = null;
+        $handler = $this->createStub(DataHandler::class);
+        $this->get(ScanStateDataHandlerGuard::class)->processDatamap_postProcessFieldArray('new', 'pages', 'NEW_PAGE', $fields, $handler);
+        $this->get(DecorativeFileReferenceDataHandlerGuard::class)->processDatamap_postProcessFieldArray('update', 'sys_file_reference', 1, $fields, $handler);
+
+        self::assertNull($fields);
+    }
+
     public function testExternalWriteToScanStateFieldsIsStrippedWhileTheRestSaves(): void
     {
         $this->seedScanState(10, 'legit-scan', 1000);
