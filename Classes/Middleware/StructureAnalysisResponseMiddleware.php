@@ -162,7 +162,9 @@ final readonly class StructureAnalysisResponseMiddleware implements MiddlewareIn
             } elseif ($copied === 0 && $name === '!' && preg_match('~^<!doctype\s~i', $tag)) {
                 $fallbackOffset = $offset;
             } elseif ($name === 'meta' && stripos($tag, 'http-equiv') !== false) {
-                $meta = $parser->loadHTMLFragment($tag)->firstChild;
+                // PHP 8.2 invalidates the child when its temporary fragment is released.
+                $fragment = $parser->loadHTMLFragment($tag);
+                $meta = $fragment->firstChild;
                 if ($meta instanceof \DOMElement
                     && in_array(strtolower($meta->getAttribute('http-equiv')), ['refresh', 'content-security-policy'], true)
                 ) {
