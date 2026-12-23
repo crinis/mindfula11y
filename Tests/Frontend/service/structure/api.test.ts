@@ -14,6 +14,7 @@ import {
     type StructureRecordRequest,
 } from '../../../../Resources/Private/Source/lib/structure/enrichment.js';
 import { StructureAnalysisError } from '../../../../Resources/Private/Source/lib/structure/error.js';
+import { RequestError } from '../../../../Resources/Private/Source/service/request-error.js';
 import { StructureAnalysisApi } from '../../../../Resources/Private/Source/service/structure/api.js';
 
 const ajaxPost = vi.hoisted(() => vi.fn());
@@ -88,6 +89,56 @@ describe('StructureAnalysisApi', () => {
             await expect(issuing).rejects.toBeInstanceOf(StructureAnalysisError);
             await expect(issuing).rejects.toMatchObject({ code: 'ticket' });
             expect(ajaxPost).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('failed requests', () => {
+        const signal = (): AbortSignal => new AbortController().signal;
+
+        it("keeps the backend's localized reason for a refused request", async () => {
+            ajaxPost.mockReturnValue({
+                resolve: async () => {
+                    throw {
+                        response: new Response(
+                            JSON.stringify({ error: { title: 'Frontend preview unavailable', description: 'Why.' } }),
+                            { status: 403 },
+                        ),
+                    };
+                },
+            });
+
+            const issuing = new StructureAnalysisApi().issueTicket(42, 3, { signal: signal() });
+
+            await expect(issuing).rejects.toBeInstanceOf(RequestError);
+            await expect(issuing).rejects.toMatchObject({ message: 'Frontend preview unavailable', status: 403 });
+        });
+
+        it('restates a failure without a backend reason as the step that failed', async () => {
+            ajaxPost.mockReturnValue({
+                resolve: async () => {
+                    throw new TypeError('Failed to fetch');
+                },
+            });
+            const api = new StructureAnalysisApi();
+
+            await expect(api.issueTicket(42, 3, { signal: signal() })).rejects.toMatchObject({ code: 'ticket' });
+            await expect(api.fetchRecordMetadata([request(1)], { signal: signal() })).rejects.toMatchObject({
+                code: 'enrich',
+            });
+        });
+
+        it('lets an aborted request reject as the abort', async () => {
+            const controller = new AbortController();
+            ajaxPost.mockReturnValue({
+                resolve: async () => {
+                    controller.abort();
+                    throw controller.signal.reason;
+                },
+            });
+
+            await expect(
+                new StructureAnalysisApi().issueTicket(42, 3, { signal: controller.signal }),
+            ).rejects.toMatchObject({ name: 'AbortError' });
         });
     });
 

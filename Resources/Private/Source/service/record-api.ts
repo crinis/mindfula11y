@@ -20,14 +20,6 @@
 import AjaxDataHandler from '@typo3/backend/ajax-data-handler.js';
 import type { RecordReference } from '../lib/types.js';
 
-/** A DataHandler write was rejected or reported errors. */
-export class RecordUpdateError extends Error {
-    constructor(message: string) {
-        super(message);
-        this.name = 'RecordUpdateError';
-    }
-}
-
 /** Persists record field updates through TYPO3's DataHandler. */
 export class RecordApi {
     async updateField(record: RecordReference, value: string): Promise<void> {
@@ -35,20 +27,15 @@ export class RecordApi {
     }
 
     async updateFields(tableName: string, uid: number, fields: Record<string, string>): Promise<void> {
-        let result: { hasErrors: boolean };
-        try {
-            result = await AjaxDataHandler.process({
-                data: {
-                    [tableName]: {
-                        [uid]: fields,
-                    },
+        const result = await AjaxDataHandler.process({
+            data: {
+                [tableName]: {
+                    [uid]: fields,
                 },
-            });
-        } catch (error) {
-            throw new RecordUpdateError(error instanceof Error ? error.message : String(error));
-        }
+            },
+        });
         if (result.hasErrors) {
-            throw new RecordUpdateError(`DataHandler reported errors updating ${tableName}:${uid}`);
+            throw new Error(`DataHandler reported errors updating ${tableName}:${uid}`);
         }
     }
 }

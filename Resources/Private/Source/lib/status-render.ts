@@ -50,8 +50,6 @@ export const renderExternalLink = (options: {
 /** Visual state of the shared `.notice` pattern (styles/notice.css). */
 export type NoticeState = 'info' | 'success' | 'warning' | 'serious' | 'danger';
 
-export { IMPACT_ORDER };
-
 /**
  * Maps an axe impact (also used by agent findings) to the notice palette —
  * one distinct color per severity step, matching the scanner's PDF/HTML

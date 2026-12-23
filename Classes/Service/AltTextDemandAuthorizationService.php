@@ -18,7 +18,6 @@ use MindfulMarkup\MindfulA11y\Enum\AltTextDemandAuthorizationFailure;
 use MindfulMarkup\MindfulA11y\Tca\FileReferenceLanguageScope;
 use MindfulMarkup\MindfulA11y\Tca\TranslationFields;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
-use TYPO3\CMS\Core\Resource\Exception\FileDoesNotExistException;
 use TYPO3\CMS\Core\Resource\File;
 use TYPO3\CMS\Core\Resource\ResourceFactory;
 use TYPO3\CMS\Core\Type\Bitmask\Permission;
@@ -80,7 +79,7 @@ final readonly class AltTextDemandAuthorizationService
             $record,
             $demand->getRecordColumns(),
         )) {
-            return AltTextDemandAuthorizationFailure::INVALID_SNAPSHOT;
+            return AltTextDemandAuthorizationFailure::NO_RECORD_ACCESS;
         }
 
         // Missing-alt-text demands authorize through the foreign content
@@ -89,14 +88,11 @@ final readonly class AltTextDemandAuthorizationService
             && $demand->getRecordTable() !== 'sys_file_reference'
             && !$this->permissionService->checkRecordEditAccess('sys_file_reference', $reference, ['alternative'])
         ) {
-            return AltTextDemandAuthorizationFailure::INVALID_SNAPSHOT;
+            return AltTextDemandAuthorizationFailure::NO_RECORD_ACCESS;
         }
 
-        try {
-            $file = $this->resourceFactory->getFileObject($demand->getFileUid());
-        } catch (FileDoesNotExistException) {
-            return AltTextDemandAuthorizationFailure::FILE_NOT_FOUND;
-        }
+        // Built from the row verified above, so the file cannot be missing.
+        $file = $this->resourceFactory->getFileObject($demand->getFileUid(), $fileRecord);
 
         $hasFileAccess = $demand->getRecordTable() === 'sys_file_metadata'
             ? $this->permissionService->checkFileMetaEditAccess($file)
@@ -109,14 +105,20 @@ final readonly class AltTextDemandAuthorizationService
      * The record's identity; its language is judged together with the file
      * reference's (see languagesMatchDemand()).
      *
+     * The demand's page is the page of the row the alternative text is saved
+     * to: the file reference (see resolveReference()), or the metadata row
+     * when there is none. A parent record is deliberately not held to that
+     * page. Core keeps a reference on its parent's page (a page's own on the
+     * page itself), but databases hold references that drifted from it, and
+     * the list finds and signs a reference by its own page — so that is the
+     * page every listed Generate button redeems on. A parent moving after
+     * issuance still breaks its fingerprint, and its edit access is judged
+     * on the page it is stored on.
+     *
      * @param array<string, mixed> $record
      */
     private function recordMatchesDemand(GenerateAltTextDemand $demand, array $record): bool
     {
-        if ($this->getRecordPageUid($demand->getRecordTable(), $record) !== $demand->getPageUid()) {
-            return false;
-        }
-
         foreach ($demand->getRecordColumns() as $column) {
             if (!isset($GLOBALS['TCA'][$demand->getRecordTable()]['columns'][$column])) {
                 return false;
@@ -125,6 +127,7 @@ final readonly class AltTextDemandAuthorizationService
 
         if ($demand->getRecordTable() === 'sys_file_metadata') {
             return $demand->getFileReferenceUid() === 0
+                && (int)($record['pid'] ?? -1) === $demand->getPageUid()
                 && (int)($record['file'] ?? 0) === $demand->getFileUid();
         }
 
@@ -133,26 +136,6 @@ final readonly class AltTextDemandAuthorizationService
         }
 
         return $demand->getFileReferenceUid() > 0;
-    }
-
-    /**
-     * The page a record's file references are stored on — the page the
-     * demand is issued for. That is the record's pid, except for a page
-     * record: core stores a page's file references on the page itself, and a
-     * translation's on its default-language page (TcaInline::
-     * addInlineFirstPid(), DataHandler::resolveSortingAndPidForNewRecord()),
-     * while the page row's own pid is its parent. The workspace-overlaid row
-     * already carries the live uid.
-     *
-     * @param array<string, mixed> $record
-     */
-    private function getRecordPageUid(string $table, array $record): int
-    {
-        if ($table !== 'pages') {
-            return (int)($record['pid'] ?? -1);
-        }
-
-        return TranslationFields::translationParentUid('pages', $record) ?: (int)($record['uid'] ?? -1);
     }
 
     /**

@@ -15,6 +15,7 @@ export type StructureAnalysisFailureCode =
     | 'framing' // frame refused/expired ticket (load-event race)
     | 'auth' // page demands HTTP authentication the sandboxed frame cannot supply
     | 'http' // page rendered with error status
+    | 'redirect' // page answers with a redirect (a shortcut, an external link) — nothing of its own to analyze
     | 'analysis' // runner reported an analysis error
     | 'payload' // result rejected (too large / malformed)
     | 'enrich'; // record-metadata enrichment failed

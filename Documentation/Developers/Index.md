@@ -224,8 +224,8 @@ children carry the container uid in `tx_container_parent`:
 their children:
 
 - With a configured child type, children render exactly that type.
-- On "Automatic — next level", the container registers no level. Children fall back to their
-  own heading-type field.
+- On "Automatic — next level", children render one level below the level the container's own
+  heading would have had (an unrendered H3 gives H4 children).
 
 In the heading-structure module, editors change the child type on the container's own row, and
 all its children shift together. For a container without a heading, the ViewHelper emits a hidden

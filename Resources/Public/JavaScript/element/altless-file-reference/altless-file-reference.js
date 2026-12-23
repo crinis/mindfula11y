@@ -247,6 +247,7 @@ let AltlessFileReference = class extends LitElement {
       this.lastSavedValue = this.value;
       this.lastSavedDecorative = this.decorative;
       this.saved = true;
+      this.generateAltTextDemand = null;
     } catch (error) {
       this.actionError = errorView(error, "mindfula11y.altText.save.error");
     } finally {

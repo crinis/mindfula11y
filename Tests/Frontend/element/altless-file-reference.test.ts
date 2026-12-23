@@ -27,6 +27,7 @@ vi.mock('@typo3/backend/element/spinner-element.js', () => ({}));
 import type { AltlessFileReference } from '../../../Resources/Private/Source/element/altless-file-reference/altless-file-reference.js';
 import '../../../Resources/Private/Source/element/altless-file-reference/altless-file-reference.js';
 import { AltTextApi } from '../../../Resources/Private/Source/service/alt-text-api.js';
+import { RecordApi } from '../../../Resources/Private/Source/service/record-api.js';
 
 const mount = async (editable: boolean): Promise<AltlessFileReference> => {
     const view = document.createElement('mindfula11y-altless-file-reference');
@@ -179,6 +180,24 @@ describe('AltlessFileReference generation', () => {
 
         expect(statusText(view)).toContain('mindfula11y.altText.generate.decorative.description');
         expect(statusText(view)).not.toContain('toggleHint');
+    });
+
+    it('withdraws Generate after its own save, which made the signed request stale', async () => {
+        vi.spyOn(AltTextApi.prototype, 'generateAltText').mockResolvedValue({
+            decorative: false,
+            altText: 'A red bicycle',
+        });
+        const updateFields = vi.spyOn(RecordApi.prototype, 'updateFields').mockResolvedValue(undefined);
+        const view = await mountGenerating(true);
+        await generate(view);
+
+        view.renderRoot.querySelector<HTMLButtonElement>('.actions button:last-child')?.click();
+        await vi.waitFor(() => expect(statusText(view)).toContain('mindfula11y.altText.save.success'));
+
+        expect(updateFields).toHaveBeenCalledOnce();
+        // The request is signed for the reference as it was rendered; the
+        // server would refuse it now, so the button goes instead of failing.
+        expect(view.renderRoot.querySelectorAll('.actions button')).toHaveLength(1);
     });
 
     it('drops the decorative notice once the editor writes a text', async () => {

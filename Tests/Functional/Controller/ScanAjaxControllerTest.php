@@ -76,6 +76,9 @@ final class ScanAjaxControllerTest extends AbstractAuthorizationTestCase
     /** @var list<array<string, mixed>> Request bodies a stubbed scanner received (see controllerWithScannerAnswering()). */
     private array $sentScannerRequestBodies = [];
 
+    /** @var list<string> */
+    private array $sentScannerRequestUris = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -806,6 +809,38 @@ final class ScanAjaxControllerTest extends AbstractAuthorizationTestCase
         self::assertSame('17', $response->getHeaderLine('Retry-After'));
     }
 
+    /**
+     * A scan started on a translated site root is stored on the translation
+     * row, which has no rootline of its own (pid 0). The page-URL filter must
+     * still be resolved against the site and reach the scanner — without it
+     * the page view would show the findings of the whole crawl.
+     */
+    public function testGetActionKeepsThePageUrlFilterForATranslatedSiteRoot(): void
+    {
+        $this->getConnectionPool()->getConnectionForTable('pages')->insert('pages', [
+            'uid' => 601,
+            'pid' => 0,
+            'title' => 'Site Root FR',
+            'doktype' => 1,
+            'slug' => '/',
+            'sys_language_uid' => 1,
+            'l10n_parent' => 1,
+        ]);
+        $this->seedScanId(601, 'scan-root-fr');
+        $this->logInBackendUser(1);
+
+        $this->controllerWithScannerAnswering(new JsonResponse([], 429))->getAction($this->createGetRequest([
+            'scanId' => 'scan-root-fr',
+            'pageUrls' => ['https://example.com/fr/', 'https://other.example/fr/'],
+        ]));
+
+        self::assertCount(1, $this->sentScannerRequestUris);
+        self::assertStringEndsWith(
+            '/scans/scan-root-fr?pageUrls=' . rawurlencode('https://example.com/fr/'),
+            $this->sentScannerRequestUris[0],
+        );
+    }
+
     /** A scanner's answer to an accepted create request. */
     private function scanCreatedResponse(): ResponseInterface
     {
@@ -823,6 +858,7 @@ final class ScanAjaxControllerTest extends AbstractAuthorizationTestCase
         $requestFactory = $this->createMock(RequestFactory::class);
         $requestFactory->method('request')->willReturnCallback(
             function (string $uri, string $method, array $options) use ($scannerResponse): ResponseInterface {
+                $this->sentScannerRequestUris[] = $uri;
                 if (isset($options['body'])) {
                     $this->sentScannerRequestBodies[] = json_decode((string)$options['body'], true, flags: JSON_THROW_ON_ERROR);
                 }

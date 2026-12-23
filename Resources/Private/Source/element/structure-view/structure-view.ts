@@ -94,6 +94,14 @@ export abstract class StructureView<T extends StructureNodeBase<T>> extends LitE
     @state() protected busyNodeIds: ReadonlySet<string> = new Set();
 
     private readonly recordApi: RecordApi = new RecordApi();
+    /**
+     * Values the editor chose that the rendered nodes do not carry yet, by
+     * node id and control: a select keeps showing its choice through the
+     * save and the re-analysis that follows, instead of snapping back to the
+     * value of the analysis rendered so far. A failed save restores the
+     * previous value; refreshed nodes replace the entry (see willUpdate()).
+     */
+    private readonly chosenValues: Map<string, Record<string, string>> = new Map();
     /** The saved control of a save whose re-analysed nodes are pending: the restore fallback; see {@link updated}. */
     private pendingFocus: StructureControlRef | null = null;
     /**
@@ -164,6 +172,18 @@ export abstract class StructureView<T extends StructureNodeBase<T>> extends LitE
         this.pendingFocus = null;
         this.restoreTarget = null;
         this.stopWatchingEditor();
+    }
+
+    protected override willUpdate(changed: PropertyValues<this>): void {
+        if (changed.has('nodes')) {
+            // Refreshed nodes carry the saved values; only a save still in
+            // flight keeps its choice on screen.
+            for (const nodeId of [...this.chosenValues.keys()]) {
+                if (!this.busyNodeIds.has(nodeId)) {
+                    this.chosenValues.delete(nodeId);
+                }
+            }
+        }
     }
 
     /**
@@ -370,7 +390,8 @@ export abstract class StructureView<T extends StructureNodeBase<T>> extends LitE
 
     /**
      * Editable value `<select>` shared by both views: binds `.value=${live(…)}`
-     * so a failed save reverts visually through the next re-render (triggered
+     * to the value the editor last chose (`chosenValues`), else the node's, so
+     * a failed save reverts visually through the next re-render (triggered
      * by the node leaving `busyNodeIds` in `saveNodeValue`'s `finally`) rather than a
      * manual DOM mutation, which can disagree with the template after
      * unrelated re-renders. The select is deliberately NOT disabled while its
@@ -394,6 +415,7 @@ export abstract class StructureView<T extends StructureNodeBase<T>> extends LitE
             describedby?: string;
         },
     ): TemplateResult {
+        const shownValue = this.chosenValues.get(node.id)?.[opts.className] ?? opts.currentValue;
         return html`<select
             id=${opts.id}
             class="chip ${opts.className}"
@@ -401,19 +423,18 @@ export abstract class StructureView<T extends StructureNodeBase<T>> extends LitE
             aria-label=${opts.ariaLabel ?? nothing}
             aria-labelledby=${opts.ariaLabelledby ?? nothing}
             aria-describedby=${opts.describedby ?? this.describedby(node)}
-            .value=${live(opts.currentValue)}
+            .value=${live(shownValue)}
             @change=${(event: Event): void => {
                 void this.saveNodeValue(
                     node,
                     event.currentTarget as HTMLSelectElement,
-                    opts.currentValue,
+                    shownValue,
                     opts.record ?? node.record,
                 );
             }}
         >
             ${Object.entries(opts.options).map(
-                ([value, label]) =>
-                    html`<option value=${value} ?selected=${value === opts.currentValue}>${label}</option>`,
+                ([value, label]) => html`<option value=${value} ?selected=${value === shownValue}>${label}</option>`,
             )}
         </select>`;
     }
@@ -421,10 +442,12 @@ export abstract class StructureView<T extends StructureNodeBase<T>> extends LitE
     /**
      * Persists a control's value via DataHandler and reports the change so the
      * container re-analyzes (focus returns to the node once new nodes arrive).
-     * On failure a toast names the error (`<labelPrefix>.error.store` +
-     * `.description`); removing the node from `busyNodeIds` below re-renders the row, and
+     * The chosen value stays on screen meanwhile (`chosenValues`). On failure a
+     * toast names the error (`<labelPrefix>.error.store` + `.description`);
+     * removing the node from `busyNodeIds` below re-renders the row, and
      * `renderValueSelect`'s `live()` binding reverts the select to
-     * `currentValue` without a manual `select.value =` mutation.
+     * `currentValue` — the value shown before the change — without a manual
+     * `select.value =` mutation.
      */
     protected async saveNodeValue(
         node: T,
@@ -443,6 +466,7 @@ export abstract class StructureView<T extends StructureNodeBase<T>> extends LitE
         // Sampled before the request: the editor may move on while it runs.
         const saved: StructureControlRef = { nodeId: node.id, control: select.dataset.control ?? '' };
         this.restoreTarget = this.focusedControl() ?? saved;
+        this.chooseValue(saved, value);
         this.busyNodeIds = new Set(this.busyNodeIds).add(node.id);
         this.watchEditor();
         try {
@@ -456,6 +480,7 @@ export abstract class StructureView<T extends StructureNodeBase<T>> extends LitE
                 value,
             });
         } catch {
+            this.chooseValue(saved, currentValue);
             const errorKey = `${this.labelPrefix}.error.store`;
             Notification.error(lll(errorKey), lll(`${errorKey}.description`));
         } finally {
@@ -466,6 +491,10 @@ export abstract class StructureView<T extends StructureNodeBase<T>> extends LitE
                 this.stopWatchingEditor();
             }
         }
+    }
+
+    private chooseValue(control: StructureControlRef, value: string): void {
+        this.chosenValues.set(control.nodeId, { ...this.chosenValues.get(control.nodeId), [control.control]: value });
     }
 
     /**

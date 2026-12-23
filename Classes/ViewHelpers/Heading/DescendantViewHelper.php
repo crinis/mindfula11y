@@ -130,7 +130,9 @@ class DescendantViewHelper extends AbstractHeadingViewHelper
      */
     protected function transformResolvedType(HeadingType $type): HeadingType
     {
-        $levels = $this->arguments['levels'] ?? 1;
+        // Cast at the boundary: Fluid 4 (TYPO3 13) passes a numeric string
+        // into the int-typed argument uncast.
+        $levels = (int)($this->arguments['levels'] ?? 1);
         return $type->increment($this->resolvedFromChildType ? $levels - 1 : $levels);
     }
 

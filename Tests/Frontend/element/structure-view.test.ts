@@ -338,10 +338,10 @@ describe('StructureView', () => {
         await view.updateComplete;
 
         // Only the first change was saved and reported; the dropped second
-        // change is visually reverted to the stored value by live().
+        // change is visually reverted to the saved value by live().
         expect(events).toHaveLength(1);
         expect(events[0]?.detail.value).toBe('h3');
-        expect(select.value).toBe('h2');
+        expect(select.value).toBe('h3');
         expect(view.renderRoot.querySelector('typo3-backend-spinner')).toBeNull();
     });
 
@@ -371,10 +371,39 @@ describe('StructureView', () => {
 
         expect(events).toHaveLength(2);
         expect(events.map((event) => event.detail.nodeId).sort()).toEqual(['n1', 'n2']);
-        // The select reverts to the (stale) stored node value via live() until
-        // the container delivers refreshed nodes — as it does in production in
-        // response to the change events asserted above.
-        expect(querySelect(view, 'n2').value).toBe('h2');
+        // Each select keeps its saved value until the container delivers
+        // refreshed nodes — as it does in production in response to the
+        // change events asserted above.
+        expect(querySelect(view, 'n1').value).toBe('h3');
+        expect(querySelect(view, 'n2').value).toBe('h1');
+    });
+
+    it('keeps showing the chosen value through the save and until refreshed nodes arrive', async () => {
+        const deferred = deferSave();
+        const view = await mount([makeNode('n1')]);
+        const select = querySelect(view, 'n1');
+
+        changeValue(select, 'h3');
+        await view.updateComplete;
+        // The busy re-render must not snap the select back to the old value.
+        expect(select.value).toBe('h3');
+
+        deferred.resolve();
+        await tick();
+        await view.updateComplete;
+        expect(select.value).toBe('h3');
+
+        // Changing back before the re-analysis delivered is a real change
+        // against the saved value, not a no-op against the stale node.
+        updateField.mockResolvedValue(undefined);
+        changeValue(select, 'h2');
+        await tick();
+        expect(updateField).toHaveBeenLastCalledWith(expect.anything(), 'h2');
+
+        // Refreshed nodes are the truth again.
+        view.nodes = [makeNode('n1', { value: 'h1' })];
+        await view.updateComplete;
+        expect(querySelect(view, 'n1').value).toBe('h1');
     });
 
     it('keeps focus on the saved control when the container delivers new nodes', async () => {

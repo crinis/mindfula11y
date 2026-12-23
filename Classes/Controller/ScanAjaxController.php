@@ -37,6 +37,7 @@ use MindfulMarkup\MindfulA11y\Service\ScanApiService;
 use MindfulMarkup\MindfulA11y\Service\ScanCreationService;
 use MindfulMarkup\MindfulA11y\Service\ScanDemandFactory;
 use MindfulMarkup\MindfulA11y\Service\SiteLanguageService;
+use MindfulMarkup\MindfulA11y\Tca\TranslationFields;
 use MindfulMarkup\MindfulA11y\Tca\VersionedRecord;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -280,7 +281,13 @@ final readonly class ScanAjaxController
         $pageUrls = array_values(array_filter($pageUrls, fn(string $url): bool => filter_var($url, FILTER_VALIDATE_URL) !== false));
 
         // Only forward filters within this site's configured language bases.
-        $pageUrls = $this->siteLanguageService->filterUrlsToSiteBases($pageUrls, (int)$pageRecord['uid']);
+        // The scan id may be stored on a translation row; the site is found
+        // through the default-language page, because a translated site root
+        // (pid 0) has no rootline of its own.
+        $pageUrls = $this->siteLanguageService->filterUrlsToSiteBases(
+            $pageUrls,
+            TranslationFields::translationParentUid('pages', $pageRecord) ?: (int)$pageRecord['uid'],
+        );
 
         try {
             $scan = $this->scanApiService->getScan($scanId, $pageUrls);

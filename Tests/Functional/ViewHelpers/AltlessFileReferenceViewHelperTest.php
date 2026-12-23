@@ -65,10 +65,10 @@ final class AltlessFileReferenceViewHelperTest extends AbstractAuthorizationTest
             ]);
     }
 
-    private function renderFirstListedReference(?ServerRequestInterface $request = null): string
+    private function renderFirstListedReference(?ServerRequestInterface $request = null, int $pageId = 10): string
     {
         $references = $this->get(AltTextFinderService::class)
-            ->findAltlessFileReferencePage(10, 0, 0, [], 1, 100, tableName: 'tt_content')['items'];
+            ->findAltlessFileReferencePage($pageId, 0, 0, [], 1, 100, tableName: 'tt_content')['items'];
         self::assertNotSame([], $references, 'the listing must surface a reference to render');
 
         $context = $this->get(RenderingContextFactory::class)->create([], $request);
@@ -230,5 +230,28 @@ final class AltlessFileReferenceViewHelperTest extends AbstractAuthorizationTest
 
         self::assertSame(1, preg_match('/record-edit-link="([^"]+)"/', $output, $matches), 'the editor must get an edit link');
         self::assertStringNotContainsString('returnUrl', html_entity_decode($matches[1]));
+    }
+
+    /**
+     * The alternative text is saved to the reference row, so that row's own
+     * page decides whether the editor may change it — not only the parent
+     * record's. A reference stored on a page the editor can merely view must
+     * render read-only instead of offering controls whose save is refused.
+     */
+    #[Test]
+    public function referenceOnAPageWithoutContentEditRendersReadOnly(): void
+    {
+        $this->logInBackendUser(2);
+        // The parent tt_content stays on the editable page 10; the reference
+        // sits on page 11, which user 2 may only view.
+        $this->get(ConnectionPool::class)
+            ->getConnectionForTable('sys_file_reference')
+            ->update('sys_file_reference', ['pid' => 11], ['uid' => 1]);
+
+        $output = $this->renderFirstListedReference(pageId: 11);
+
+        self::assertStringContainsString(' uid="1"', $output);
+        self::assertStringNotContainsString('record-edit-link', $output);
+        self::assertStringNotContainsString('generate-alt-text-demand', $output);
     }
 }

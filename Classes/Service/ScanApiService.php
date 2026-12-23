@@ -293,8 +293,9 @@ final readonly class ScanApiService
             return (int)$value;
         }
         // An HTTP date is always GMT; the format's "GMT" is literal text, so
-        // the zone must be given or PHP's default timezone would apply.
-        $date = \DateTimeImmutable::createFromFormat(DATE_RFC7231, $value, new \DateTimeZone('UTC'));
+        // the zone must be given or PHP's default timezone would apply. The
+        // format is DATE_RFC7231 spelled out: PHP 8.5 deprecates the constant.
+        $date = \DateTimeImmutable::createFromFormat('D, d M Y H:i:s \G\M\T', $value, new \DateTimeZone('UTC'));
 
         return $date === false ? null : max(0, $date->getTimestamp() - time());
     }

@@ -26,7 +26,12 @@
 import { createErrorCollector, groupBy } from './analysis.js';
 import { extractRecord, indexStructureNodes } from './annotations.js';
 import type { ElementExposurePredicate } from './element-exposure.js';
-import { explicitRole, resolveExposure } from './element-exposure.js';
+import {
+    explicitRole,
+    resolveExposure,
+    resolveNameFromAttributes,
+    resolveNameFromContent,
+} from './element-exposure.js';
 import type { LandmarkAnalysis, LandmarkNode, StructureAnalysisOptions } from './types.js';
 
 const ERROR_KEYS = {
@@ -63,110 +68,76 @@ const LANDMARK_ROLES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Elements whose native role is a landmark; header/footer only outside sectioning
- * content (inside it they carry no landmark role).
+ * Elements that can carry a native landmark role. Which role, if any, depends
+ * on naming and nesting (nativeRole()), so the selector stays attribute- and
+ * layout-independent: record-less nodes are identified by their position among
+ * the candidates, and the viewports are merged by that id.
  */
-const NATIVE_LANDMARK_SELECTOR = [
-    'main',
-    'nav',
-    'aside',
-    'form',
-    'header:not(article header, aside header, footer header, header header, main header, nav header, section header)',
-    'footer:not(article footer, aside footer, footer footer, header footer, main footer, nav footer, section footer)',
-    'section[aria-label]',
-    'section[aria-labelledby]',
-    'section[title]',
-].join(', ');
+const NATIVE_LANDMARK_SELECTOR = 'main, nav, aside, search, form, section, header, footer';
 
-/**
- * Landmark candidates: every element with a role attribute — its first concrete
+/** Landmark candidates: every element with a role attribute — its first concrete
  * role token decides, which no attribute selector can express (resolveRole()) —
- * plus the native landmark elements. Exported for the test suite's tripwire on the
- * sectioning-scope exclusions (happy-dom cannot evaluate the self-referential
- * `:not()` compounds behaviorally).
- */
-export const LANDMARK_SELECTOR = `[role], ${NATIVE_LANDMARK_SELECTOR}`;
+ * plus the elements with a native landmark role. */
+const LANDMARK_SELECTOR = `[role], ${NATIVE_LANDMARK_SELECTOR}`;
 
-// Keep in sync with AriaLandmark::element() in Classes/Enum/AriaLandmark.php (that method
-// is the inverse: role -> element).
-const IMPLICIT_ROLES: Record<string, string> = {
-    main: 'main',
-    nav: 'navigation',
-    aside: 'complementary',
-    header: 'banner',
-    footer: 'contentinfo',
-    form: 'form',
-};
+/** Sectioning content, native or by role, that scopes the elements nested in
+ * it (HTML-AAM; the selector is the one axe-core resolves implicit roles with). */
+const SECTIONING_SCOPE =
+    'article:not([role]), aside:not([role]), nav:not([role]), section:not([role]), [role=article], [role=complementary], [role=navigation], [role=region]';
+const SECTIONING_OR_MAIN_SCOPE = `${SECTIONING_SCOPE}, main:not([role]), [role=main]`;
 
-const resolveLabelledby = (element: HTMLElement, doc: Document): string => {
-    const labelledby = element.getAttribute('aria-labelledby')?.trim() ?? '';
-    if (labelledby === '') {
-        return '';
-    }
-
-    return labelledby
-        .split(/\s+/)
-        .map((id) => doc.getElementById(id)?.textContent?.trim() ?? '')
-        .filter((text) => text !== '')
-        .join(' ');
-};
+const isNestedIn = (element: HTMLElement, scope: string): boolean =>
+    (element.parentElement?.closest(scope) ?? null) !== null;
 
 /**
- * Accessible name per aria-labelledby targets, aria-label, the caller's content
- * fallback, then title. Landmarks name from attributes only; roles whose name
- * comes from contents (links) pass a collector.
+ * The landmark role an element has without a role attribute (HTML-AAM), or ''.
+ * A form or section is a landmark only with an accessible name; header and
+ * footer only outside sectioning content and main; an aside inside sectioning
+ * content only with a name.
+ *
+ * Keep in sync with AriaLandmark::element() in Classes/Enum/AriaLandmark.php
+ * (that method is the inverse: role -> element).
  */
-const resolveAccessibleName = (element: HTMLElement, doc: Document, contentFallback: () => string = () => ''): string =>
-    resolveLabelledby(element, doc) ||
-    (element.getAttribute('aria-label')?.trim() ?? '') ||
-    contentFallback() ||
-    (element.getAttribute('title')?.trim() ?? '');
+const nativeRole = (element: HTMLElement, label: string): string => {
+    switch (element.tagName.toLowerCase()) {
+        case 'main':
+            return 'main';
+        case 'nav':
+            return 'navigation';
+        case 'search':
+            return 'search';
+        case 'form':
+            return label !== '' ? 'form' : '';
+        case 'section':
+            return label !== '' ? 'region' : '';
+        case 'aside':
+            return label !== '' || !isNestedIn(element, SECTIONING_SCOPE) ? 'complementary' : '';
+        case 'header':
+            return isNestedIn(element, SECTIONING_OR_MAIN_SCOPE) ? '' : 'banner';
+        case 'footer':
+            return isNestedIn(element, SECTIONING_OR_MAIN_SCOPE) ? '' : 'contentinfo';
+        default:
+            return '';
+    }
+};
 
 /**
  * The role an element exposes, resolved like the heading analysis and the
  * browser: the first concrete role token of its role attribute (explicitRole();
  * unknown and abstract tokens are skipped). Without one — or with none /
  * presentation, which the exposure check already resolved — the native role
- * applies, and only to the native landmark elements: a form or section is a
- * landmark only with an accessible name, while an explicit role="form" /
- * role="region" stays one even unnamed, as browsers expose it. Callers keep
- * only LANDMARK_ROLES.
+ * applies; an explicit role="form" / role="region" stays a landmark even
+ * unnamed, as browsers expose it. Callers keep only LANDMARK_ROLES.
  */
 const resolveRole = (element: HTMLElement, label: string): string => {
     const role = explicitRole(element);
-    if (role !== '' && role !== 'none' && role !== 'presentation') {
-        return role;
-    }
-    if (!element.matches(NATIVE_LANDMARK_SELECTOR)) {
-        return '';
-    }
-    const tagName = element.tagName.toLowerCase();
-    if (tagName === 'section') {
-        return label !== '' ? 'region' : '';
-    }
-    if (tagName === 'form' && label === '') {
-        return '';
-    }
-    return IMPLICIT_ROLES[tagName] ?? '';
+    return role !== '' && role !== 'none' && role !== 'presentation' ? role : nativeRole(element, label);
 };
-
-const resolveLinkName = (link: HTMLAnchorElement, doc: Document): string =>
-    resolveAccessibleName(link, doc, () =>
-        [
-            link.textContent ?? '',
-            ...Array.from(link.querySelectorAll<HTMLElement>('img[alt], input[type="image"][alt]')).map(
-                (element) => element.getAttribute('alt') ?? '',
-            ),
-        ]
-            .join(' ')
-            .replace(/\s+/g, ' ')
-            .trim(),
-    );
 
 const navigationSignature = (element: HTMLElement, doc: Document, isExposed: ElementExposurePredicate): string => {
     const links = Array.from(element.querySelectorAll<HTMLAnchorElement>('a[href]'))
         .filter(isExposed)
-        .map((link) => `${resolveLinkName(link, doc)}\u0000${link.href}`)
+        .map((link) => `${resolveNameFromContent(link, doc)}\u0000${link.href}`)
         .sort();
     return links.length === 0 ? '' : JSON.stringify(links);
 };
@@ -190,7 +161,7 @@ export const analyzeLandmarks = (doc: Document, options: StructureAnalysisOption
     const labelOf = (element: HTMLElement): string => {
         let label = labels.get(element);
         if (label === undefined) {
-            label = resolveAccessibleName(element, doc);
+            label = resolveNameFromAttributes(element, doc);
             labels.set(element, label);
         }
         return label;
@@ -269,11 +240,9 @@ export const analyzeLandmarks = (doc: Document, options: StructureAnalysisOption
         }
 
         // Singleton roles: at most one exposed instance per page, and never
-        // nested inside another landmark. Native header/footer used for other
-        // purposes never reach these checks: LANDMARK_SELECTOR excludes them
-        // inside sectioning content, where they carry no landmark role — so
-        // article/section headers and footers are not misread as
-        // banner/contentinfo.
+        // nested inside another landmark. Native header/footer inside
+        // sectioning content never reach these checks: they carry no landmark
+        // role there (nativeRole()).
         for (const [role, keys] of Object.entries(SINGLETON_TOP_LEVEL_ROLES)) {
             const instances = flat.filter((node) => node.role === role);
             if (instances.length > 1) {

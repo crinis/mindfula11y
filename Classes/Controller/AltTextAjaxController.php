@@ -98,8 +98,10 @@ final readonly class AltTextAjaxController
             return match ($authorization) {
                 AltTextDemandAuthorizationFailure::NO_PAGE_ACCESS => $this->errorResponse('error.noPageAccess', 403),
                 AltTextDemandAuthorizationFailure::NO_FILE_ACCESS => $this->errorResponse('error.noFileAccess', 403),
-                AltTextDemandAuthorizationFailure::INVALID_SNAPSHOT => $this->errorResponse('error.invalidRecordAccess', 403),
-                AltTextDemandAuthorizationFailure::FILE_NOT_FOUND => $this->errorResponse('error.fileNotFound', 404),
+                // The answer a stale scan demand gets as well: reloading
+                // issues a fresh demand for the target's current state.
+                AltTextDemandAuthorizationFailure::INVALID_SNAPSHOT => $this->errorResponse('module.error.invalidSignature', 400),
+                AltTextDemandAuthorizationFailure::NO_RECORD_ACCESS => $this->errorResponse('error.invalidRecordAccess', 403),
                 AltTextDemandAuthorizationFailure::NO_FILE_MOUNT_ACCESS => $this->errorResponse('error.noFileMountAccess', 403),
             };
         }

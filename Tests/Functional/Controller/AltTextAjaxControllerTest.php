@@ -138,6 +138,16 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
     }
 
     /**
+     * The demand no longer describes its target (a row changed, moved, is
+     * gone, or never matched): the editor is asked to reload, not told that
+     * a permission is missing.
+     */
+    private function assertStaleDemand(ResponseInterface $response): void
+    {
+        $this->assertErrorResponse($response, 400, 'module.error.invalidSignature');
+    }
+
+    /**
      * The positive discriminator: authorization fully passed, only OpenAI
      * generation failed (offline HTTP handler).
      */
@@ -394,7 +404,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
 
         $response = $this->generate($this->demandPayload(2, pageUid: 0));
 
-        $this->assertErrorResponse($response, 403, 'error.invalidRecordAccess');
+        $this->assertStaleDemand($response);
     }
 
     // ---------------------------------------------------------------
@@ -415,11 +425,12 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
     public function testExcludeFieldNotGrantedDeniesRecordAccess(): void
     {
         // User 5 (no_exclude_fields): non_exclude_fields empty, and
-        // tt_content.tx_mindfula11y_headingtype is exclude=true. Table-write,
-        // language and CType checks pass; the exclude-field check denies.
+        // sys_file_reference.alternative — the field the text is saved to —
+        // is exclude=true. Table-write, language and CType checks pass; the
+        // reference's exclude-field check denies.
         $this->logInBackendUser(5);
 
-        $response = $this->generate($this->demandPayload(5, recordUid: 100, recordColumns: ['tx_mindfula11y_headingtype']));
+        $response = $this->generate($this->demandPayload(5));
 
         $this->assertErrorResponse($response, 403, 'error.invalidRecordAccess');
     }
@@ -427,9 +438,16 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
     public function testRecordEditlockDeniesRecordAccess(): void
     {
         // tt_content 105 carries editlock=1 on an otherwise editable page.
+        // Reference 1 is attached to it so the demand describes a real
+        // target and the denial is the edit lock, not a mismatch.
         $this->logInBackendUser(2);
+        $this->getConnectionPool()->getConnectionForTable('sys_file_reference')->update(
+            'sys_file_reference',
+            ['uid_foreign' => 105],
+            ['uid' => 1],
+        );
 
-        $response = $this->generate($this->demandPayload(2, recordUid: 105, recordColumns: ['assets']));
+        $response = $this->generate($this->demandPayload(2, recordUid: 105));
 
         $this->assertErrorResponse($response, 403, 'error.invalidRecordAccess');
     }
@@ -441,7 +459,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
 
         $response = $this->generate($this->demandPayload(2, recordUid: 999999));
 
-        $this->assertErrorResponse($response, 403, 'error.invalidRecordAccess');
+        $this->assertStaleDemand($response);
     }
 
     // ---------------------------------------------------------------
@@ -460,7 +478,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
 
         $response = $this->generate($payload);
 
-        $this->assertErrorResponse($response, 403, 'error.invalidRecordAccess');
+        $this->assertStaleDemand($response);
     }
 
     public function testRecordLanguageChangeInvalidatesDemand(): void
@@ -475,7 +493,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
 
         $response = $this->generate($payload);
 
-        $this->assertErrorResponse($response, 403, 'error.invalidRecordAccess');
+        $this->assertStaleDemand($response);
     }
 
     public function testMainRecordContentChangeInvalidatesDemand(): void
@@ -490,7 +508,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
 
         $response = $this->generate($payload);
 
-        $this->assertErrorResponse($response, 403, 'error.invalidRecordAccess');
+        $this->assertStaleDemand($response);
     }
 
     public function testReferenceFileChangeInvalidatesDemand(): void
@@ -505,7 +523,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
 
         $response = $this->generate($payload);
 
-        $this->assertErrorResponse($response, 403, 'error.invalidRecordAccess');
+        $this->assertStaleDemand($response);
     }
 
     public function testReferenceReattachmentInvalidatesDemand(): void
@@ -520,7 +538,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
 
         $response = $this->generate($payload);
 
-        $this->assertErrorResponse($response, 403, 'error.invalidRecordAccess');
+        $this->assertStaleDemand($response);
     }
 
     public function testReferenceContentChangeInvalidatesDemand(): void
@@ -535,7 +553,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
 
         $response = $this->generate($payload);
 
-        $this->assertErrorResponse($response, 403, 'error.invalidRecordAccess');
+        $this->assertStaleDemand($response);
     }
 
     // ---------------------------------------------------------------
@@ -573,7 +591,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
 
         $response = $this->generate($this->demandPayload(2, recordUid: 100, fileUid: 999999));
 
-        $this->assertErrorResponse($response, 403, 'error.invalidRecordAccess');
+        $this->assertStaleDemand($response);
     }
 
     public function testFileRecordChangeInvalidatesDemand(): void
@@ -588,7 +606,30 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
 
         $response = $this->generate($payload);
 
-        $this->assertErrorResponse($response, 403, 'error.invalidRecordAccess');
+        $this->assertStaleDemand($response);
+    }
+
+    /**
+     * Core keeps an inline child on its parent's page, but real databases
+     * hold references that drifted from it (imports, moves that left a nested
+     * child behind). The list finds and signs such a reference by its own
+     * page, where its alternative text is saved, so the demand must redeem
+     * there. Both rows are still permission-checked on their own pages.
+     */
+    public function testReferenceStoredOnAnotherPageThanItsParentIsRedeemable(): void
+    {
+        $this->logInBackendUser(2);
+        // Reference 1 belongs to tt_content 100 on page 10, yet sits on page
+        // 13, where user 2 may show the page and edit content as well.
+        $this->getConnectionPool()->getConnectionForTable('sys_file_reference')->update(
+            'sys_file_reference',
+            ['pid' => 13],
+            ['uid' => 1],
+        );
+
+        $this->assertOpenAiFailure($this->generate($this->demandPayload(2, pageUid: 13)));
+        // The parent's page is not the page the reference was listed on.
+        $this->assertErrorResponse($this->generate($this->demandPayload(2, pageUid: 10)), 400, 'module.error.invalidSignature');
     }
 
     // ---------------------------------------------------------------
@@ -626,7 +667,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
             recordColumns: ['alternative'],
         ));
 
-        $this->assertErrorResponse($response, 403, 'error.invalidRecordAccess');
+        $this->assertStaleDemand($response);
     }
 
     // ---------------------------------------------------------------
@@ -817,7 +858,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
         self::assertSame($expectedListed, $listed !== [], 'the list shows the reference exactly where it renders');
 
         if ($listed === []) {
-            $this->assertErrorResponse($this->generate($this->demandPayload(
+            $this->assertStaleDemand($this->generate($this->demandPayload(
                 2,
                 recordTable: $parentTable,
                 recordUid: 410,
@@ -825,7 +866,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
                 fileReferenceUid: 410,
                 recordColumns: [$column],
                 languageUid: $listedLanguageUid,
-            )), 403, 'error.invalidRecordAccess');
+            )));
 
             return;
         }
@@ -868,7 +909,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
         );
 
         $this->assertOpenAiFailure($this->generate($demand(-1)));
-        $this->assertErrorResponse($this->generate($demand(1)), 403, 'error.invalidRecordAccess');
+        $this->assertStaleDemand($this->generate($demand(1)));
     }
 
     /**
@@ -881,7 +922,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
 
         $response = $this->generate($this->demandPayload(2, recordUid: 100, fileUid: 1, languageUid: 1));
 
-        $this->assertErrorResponse($response, 403, 'error.invalidRecordAccess');
+        $this->assertStaleDemand($response);
     }
 
     /**
@@ -1041,7 +1082,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
     /**
      * Binding a page record to the page its references live on must not
      * loosen anything: every gate still applies to the page and to the
-     * reference, and the demand must name the default-language page. Users:
+     * reference, and the demand must name the page the reference is on. Users:
      * 2 full editor, 6 default language only, 11 language 1 only. Pages: 11
      * show only, 12 edit-locked, 13 content edit only, 14 no access, 18 page
      * edit only, 20 outside the mount, 30 the French translation of 10.
@@ -1059,8 +1100,10 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
             'page outside the mount' => [20, 0, 2, 20, null, 'error.noPageAccess'],
             'translated page, default-language-only editor' => [30, 1, 6, 10, null, 'error.invalidLanguage'],
             'default page, translation-only editor' => [10, 0, 11, 10, null, 'error.invalidLanguage'],
-            'translated page, demand naming the translation\'s uid' => [30, 1, 2, 30, null, 'error.invalidRecordAccess'],
-            'translated page, reference stored on the translation' => [30, 1, 2, 30, 30, 'error.invalidRecordAccess'],
+            'translated page, demand naming the translation\'s uid' => [30, 1, 2, 30, null, 'module.error.invalidSignature'],
+            // Not where core stores it, but the demand names the page the
+            // reference is on, and every gate passes there.
+            'translated page, reference stored on the translation' => [30, 1, 2, 30, 30, null],
             'translated page, translation-only editor' => [30, 1, 11, 10, null, null],
         ];
     }
@@ -1091,7 +1134,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
         if ($expectedError === null) {
             $this->assertOpenAiFailure($response);
         } else {
-            $this->assertErrorResponse($response, 403, $expectedError);
+            $this->assertErrorResponse($response, $expectedError === 'module.error.invalidSignature' ? 400 : 403, $expectedError);
         }
     }
 
@@ -1125,7 +1168,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
 
         $payload = $demand();
         $pages->update('pages', ['title' => 'Edited meanwhile'], ['uid' => 10]);
-        $this->assertErrorResponse($this->generate($payload), 403, 'error.invalidRecordAccess');
+        $this->assertStaleDemand($this->generate($payload));
     }
 
     /**
@@ -1170,7 +1213,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
         foreach (['title' => 'Edited meanwhile', 'media' => 2] as $column => $value) {
             $payload = $demand();
             $pages->update('pages', [$column => $value], ['uid' => $pageUid]);
-            $this->assertErrorResponse($this->generate($payload), 403, 'error.invalidRecordAccess');
+            $this->assertStaleDemand($this->generate($payload));
         }
     }
 }

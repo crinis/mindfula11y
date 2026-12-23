@@ -72,6 +72,28 @@ describe('analyzeHeadings', () => {
         expect(emptyNode?.id).toBe(emptyHeadingErrors[0]?.nodeId);
     });
 
+    it('names a heading like assistive technology does, so an image-only heading is not empty', () => {
+        document.body.innerHTML = `
+            <h1><a href="/"><img src="logo.svg" alt="Acme Corp"></a></h1>
+            <h2 aria-label="Labelled by attribute"></h2>
+            <span id="caption">Labelled by reference</span>
+            <h2 aria-labelledby="caption"><img src="chart.png" alt=""></h2>
+            <h2><img src="decorative.png" alt=""></h2>
+        `;
+
+        const analysis = analyzeHeadings(document);
+
+        expect(flatten(analysis.nodes).map((node) => node.label)).toEqual([
+            'Acme Corp',
+            'Labelled by attribute',
+            'Labelled by reference',
+            '',
+        ]);
+        // Only the heading whose sole content is a decorative image has no name.
+        const emptyHeadingErrors = analysis.errors.filter((error) => error.key.endsWith('emptyHeadings'));
+        expect(emptyHeadingErrors).toHaveLength(1);
+    });
+
     it('reports skippedLevels for a skipped level (h1 -> h3)', () => {
         document.body.innerHTML = `
             <h1>Title</h1>

@@ -23,6 +23,9 @@ and the heading and landmark structure. Each notice links to its detailed view.
 The **Headings** and **Landmarks** tabs show the structure of the rendered page as a tree. This
 is what visitors and screen readers get. The page is checked in a mobile and a desktop layout.
 
+A page that only redirects, such as a shortcut or a link to an external URL, shows no content of
+its own. The Overview says so instead of showing a tree; check the page it leads to.
+
 Findings, such as a skipped heading level or two landmarks with the same name, appear above the
 tree and on the affected rows. **Mobile** and **Desktop** labels show which layout they apply to.
 

@@ -17,6 +17,7 @@ namespace MindfulMarkup\MindfulA11y\Tests\Functional\ViewHelpers;
 use MindfulMarkup\MindfulA11y\Domain\Model\StructureAnalysisTicket;
 use MindfulMarkup\MindfulA11y\Enum\HeadingType;
 use MindfulMarkup\MindfulA11y\Tca\HeadingTypeItemsProcessor;
+use MindfulMarkup\MindfulA11y\ViewHelpers\Heading\DescendantViewHelper;
 use MindfulMarkup\MindfulA11y\ViewHelpers\HeadingViewHelper;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -267,6 +268,31 @@ final class HeadingViewHelperTest extends FunctionalTestCase
         $resolveHeadingType = new \ReflectionMethod($viewHelper, 'resolveHeadingType');
 
         self::assertNull($resolveHeadingType->invoke($viewHelper));
+    }
+
+    #[Test]
+    public function numericStringRecordUidAndLevelsAreCastInsteadOfThrowing(): void
+    {
+        // Fluid 4 (TYPO3 13) hands a numeric string — a uid from TypoScript
+        // settings or a FlexForm, say — into the int-typed arguments uncast;
+        // set directly for the same reason as above.
+        $context = $this->get(RenderingContextFactory::class)->create();
+        $resolveHeadingType = new \ReflectionMethod(HeadingViewHelper::class, 'resolveHeadingType');
+
+        $heading = $this->get(HeadingViewHelper::class);
+        $heading->setRenderingContext($context);
+        $heading->setArguments([
+            'recordUid' => '999999',
+            'recordTableName' => 'tt_content',
+            'recordColumnName' => 'tx_mindfula11y_headingtype',
+        ]);
+        self::assertNull($resolveHeadingType->invoke($heading));
+
+        $descendant = $this->get(DescendantViewHelper::class);
+        $descendant->setRenderingContext($context);
+        $descendant->setArguments(['levels' => '2']);
+        $transformResolvedType = new \ReflectionMethod($descendant, 'transformResolvedType');
+        self::assertSame(HeadingType::H4, $transformResolvedType->invoke($descendant, HeadingType::H2));
     }
 
     #[Test]

@@ -198,6 +198,32 @@ final class StructureAnalysisMiddlewareChainTest extends AbstractAuthorizationTe
     }
 
     /**
+     * A shortcut page answers with a redirect and renders no document of its
+     * own. The sandboxed frame must not follow it off the signed target, so
+     * the analysis document reports the redirect's status instead — which the
+     * backend view explains as "this page redirects", not as a failed render.
+     */
+    public function testShortcutPageYieldsAnAnalyzableDocumentCarryingTheRedirectStatus(): void
+    {
+        $this->getConnectionPool()->getConnectionForTable('pages')
+            ->update('pages', ['doktype' => 4, 'shortcut' => 11], ['uid' => 10]);
+        $plainResponse = $this->executeFrontendSubRequest(new InternalRequest('https://example.com/editable'));
+        self::assertSame(307, $plainResponse->getStatusCode(), 'fixture guard: the shortcut redirects publicly');
+
+        $response = $this->executeFrontendSubRequest(new InternalRequest($this->issueAnalysisUrl(10)));
+
+        self::assertSame(307, $response->getStatusCode());
+        self::assertSame('', $response->getHeaderLine('Location'), 'the frame must not be sent off the signed target');
+        $body = (string)$response->getBody();
+        self::assertStringContainsString(self::RUNNER_MARKER, $body);
+        self::assertStringContainsString('data-status="307"', $body);
+        self::assertStringContainsString(
+            'frame-ancestors ' . self::BACKEND_ORIGIN,
+            $response->getHeaderLine('Content-Security-Policy')
+        );
+    }
+
+    /**
      * Preview visibility e2e: page 15 is hidden — a plain request 404s, a
      * ticketed request renders it (VisibilityAspect includeHiddenPages) as a
      * hardened analysis document. Hidden CONTENT stays excluded; that

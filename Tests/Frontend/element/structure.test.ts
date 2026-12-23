@@ -41,6 +41,7 @@ import type { Structure } from '../../../Resources/Private/Source/element/struct
 import '../../../Resources/Private/Source/element/structure/structure.js';
 import { StructureAnalysisError } from '../../../Resources/Private/Source/lib/structure/error.js';
 import type { StructureAnalysis, StructureError } from '../../../Resources/Private/Source/lib/structure/types.js';
+import { RequestError } from '../../../Resources/Private/Source/service/request-error.js';
 
 const makeError = (nodeId: string): StructureError => ({
     key: 'mindfula11y.structure.headings.error.emptyHeadings',
@@ -105,7 +106,7 @@ describe('Structure', () => {
             (button) => button.textContent?.trim() === 'mindfula11y.structure.retry',
         );
 
-    const renderFailed = async (error: StructureAnalysisError): Promise<Structure> => {
+    const renderFailed = async (error: Error): Promise<Structure> => {
         analyzeMock.mockRejectedValueOnce(error);
         const view = document.createElement('mindfula11y-structure');
         view.pageId = 1;
@@ -145,6 +146,31 @@ describe('Structure', () => {
         const withoutUrl = await renderFailed(new StructureAnalysisError('timeout', 'slow'));
         expect(openPageLink(withoutUrl)).toBeNull();
         expect(retryButton(withoutUrl)).toBeDefined();
+    });
+
+    it('explains a redirecting page calmly instead of reporting a failed render', async () => {
+        const view = await renderFailed(new StructureAnalysisError('redirect', 'redirects', 307));
+
+        const notice = statusRow(view);
+        expect(notice?.getAttribute('state')).toBe('info');
+        expect(notice?.textContent).toContain('mindfula11y.structure.redirect');
+        expect(notice?.textContent).toContain('mindfula11y.structure.redirect.description');
+        expect(view.renderRoot.textContent).not.toContain('mindfula11y.structure.error.rendering');
+        // The page redirects every time: a retry cannot change the outcome.
+        expect(retryButton(view)).toBeUndefined();
+    });
+
+    it("shows the backend's own reason when it refuses the analysis", async () => {
+        const view = await renderFailed(
+            new RequestError('Frontend preview unavailable', 'The preview is not available on this page.', 403),
+        );
+
+        const notice = statusRow(view);
+        expect(notice?.getAttribute('state')).toBe('danger');
+        expect(notice?.textContent).toContain('Frontend preview unavailable');
+        expect(notice?.textContent).toContain('The preview is not available on this page.');
+        // Not the generic text that blames frontend framing.
+        expect(notice?.textContent).not.toContain('mindfula11y.structure.error.rendering');
     });
 
     it('labels and emphasizes the occurrence count in the findings overview', async () => {

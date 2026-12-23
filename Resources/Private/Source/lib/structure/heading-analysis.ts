@@ -26,7 +26,7 @@
 import type { RecordReference } from '../types.js';
 import { createErrorCollector } from './analysis.js';
 import { extractChildTypeRecord, extractRecord, indexStructureNodes } from './annotations.js';
-import { explicitRole, isElementExposed, resolveExposure } from './element-exposure.js';
+import { explicitRole, isElementExposed, resolveExposure, resolveNameFromContent } from './element-exposure.js';
 import type {
     HeadingAnalysis,
     HeadingNode,
@@ -118,7 +118,10 @@ const extractRelation = (element: HTMLElement): HeadingRelation | null => {
  * every element wired to a heading ViewHelper keeps exactly one row.
  * A skip is an increase of more than one against the nearest shallower
  * predecessor; root headings — including those before the first H1 — never
- * skip (axe-core heading-order semantics). A root heading deeper than H2
+ * skip. That is axe-core's heading-order applied to the outline: axe compares
+ * each heading with the one immediately before it, so of `h1, h3, h3` it
+ * fails the first h3 only, while every heading left hanging below a missing
+ * level is reported here. A root heading deeper than H2
  * instead gets a minor deep-root advisory (stricter than axe, which passes
  * any first heading): the W3C-sanctioned level for pre-H1 region labels
  * (nav, sidebar) is H2, so the outline must not open mid-hierarchy. An H2
@@ -204,7 +207,7 @@ export const analyzeHeadings = (doc: Document, options: StructureAnalysisOptions
             kind,
             level,
             ...(rawType === 'p' || rawType === 'div' ? { nonHeadingType: rawType } : {}),
-            label: kind === 'demoted' ? (element.textContent?.trim() ?? '') : '',
+            label: kind === 'demoted' ? resolveNameFromContent(element, doc) : '',
             availableTypes: {},
             availableChildTypes: {},
             record: extractRecord(element),
@@ -249,15 +252,18 @@ export const analyzeHeadings = (doc: Document, options: StructureAnalysisOptions
         const record = extractHeadingRecord(element, level);
         const relationId = element.dataset.mindfula11yRelationId ?? '';
         const nodeId = index.get(element)?.id ?? '';
-        const label = element.textContent?.trim() ?? '';
+        // The name assistive technology announces: a heading holding only an
+        // image is named by its alternative text, and aria-label /
+        // aria-labelledby name a heading too (axe `empty-heading` passes both).
+        const label = resolveNameFromContent(element, doc);
 
         // Pop parents at the same level or deeper, then measure the gap to the
         // remaining parent. Root nodes (no shallower heading before them) are
         // never a skip: headings may legitimately precede the first <h1> as
         // region labels (nav, sidebar — a W3C WAI-recommended pattern), and
-        // decreases in rank never skip anything. This matches axe-core's
-        // heading-order rule, which only fails increases of more than one
-        // against the nearest shallower predecessor.
+        // decreases in rank never skip anything. axe-core's heading-order
+        // measures the same increase against the immediately preceding
+        // heading instead (see analyzeHeadings()).
         while ((parentStack.at(-1)?.level ?? 0) >= level) {
             parentStack.pop();
         }

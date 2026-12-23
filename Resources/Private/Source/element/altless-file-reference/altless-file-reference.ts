@@ -327,9 +327,11 @@ export class AltlessFileReference extends LitElement {
             this.lastSavedValue = this.value;
             this.lastSavedDecorative = this.decorative;
             this.saved = true;
+            // The demand is signed for the reference row as it was rendered;
+            // this save changed that row, so the server would refuse it. The
+            // next page load issues a fresh one.
+            this.generateAltTextDemand = null;
         } catch (error) {
-            // RecordApi throws RecordUpdateError (not a RequestError), so
-            // this resolves to the same fallback title/description pair as before.
             this.actionError = errorView(error, 'mindfula11y.altText.save.error');
         } finally {
             this.busy = 'idle';

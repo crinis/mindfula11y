@@ -184,8 +184,8 @@ abstract class AbstractHeadingViewHelper extends AbstractTagBasedViewHelper
         $childTypeColumnName = $this->resolveChildTypeColumnName();
         if ($this->hasRecordInformation() && $childTypeColumnName !== null) {
             return $this->resolveRecordHeadingType(
-                $this->arguments['recordUid'],
-                $this->arguments['recordTableName'],
+                (int)$this->arguments['recordUid'],
+                (string)$this->arguments['recordTableName'],
                 $childTypeColumnName,
             );
         }
@@ -282,9 +282,9 @@ abstract class AbstractHeadingViewHelper extends AbstractTagBasedViewHelper
 
         if ($this->hasRecordInformation()) {
             $recordType = $this->resolveRecordHeadingType(
-                $this->arguments['recordUid'],
-                $this->arguments['recordTableName'],
-                $this->arguments['recordColumnName'],
+                (int)$this->arguments['recordUid'],
+                (string)$this->arguments['recordTableName'],
+                (string)$this->arguments['recordColumnName'],
             );
             if (null !== $recordType) {
                 return $this->transformResolvedType($recordType);

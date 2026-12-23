@@ -75,6 +75,12 @@
             <trans-unit id="structure.retry" resname="structure.retry">
                 <source>Retry</source>
             </trans-unit>
+            <trans-unit id="structure.redirect" resname="structure.redirect">
+                <source>No page structure to check</source>
+            </trans-unit>
+            <trans-unit id="structure.redirect.description" resname="structure.redirect.description">
+                <source>This page redirects to another address, as shortcuts and links to external URLs do, and shows no content of its own.</source>
+            </trans-unit>
             <trans-unit id="structure.error.rendering" resname="structure.error.rendering">
                 <source>Page structure could not be rendered</source>
             </trans-unit>
@@ -486,9 +492,6 @@
             <trans-unit id="structure.landmarks.role" resname="structure.landmarks.role">
                 <source>Landmark role</source>
             </trans-unit>
-            <trans-unit id="structure.landmarks.error.roleSelect" resname="structure.landmarks.error.roleSelect">
-                <source>Select a valid landmark role.</source>
-            </trans-unit>
             <trans-unit id="structure.landmarks.role.none" resname="structure.landmarks.role.none">
                 <source>No landmark (none)</source>
             </trans-unit>
@@ -648,12 +651,6 @@
             </trans-unit>
             <trans-unit id="error.noFileMountAccess.description" resname="error.noFileMountAccess.description">
                 <source>You do not have permission to read this file. The file may be outside your file mount boundaries.</source>
-            </trans-unit>
-            <trans-unit id="error.fileNotFound" resname="error.fileNotFound">
-                <source>File not found</source>
-            </trans-unit>
-            <trans-unit id="error.fileNotFound.description" resname="error.fileNotFound.description">
-                <source>The file could not be found. It may have been deleted or moved since this form was opened.</source>
             </trans-unit>
 
             <!-- Scan -->

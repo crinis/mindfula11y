@@ -108,7 +108,8 @@ class ScanSessionController {
       this.setState("loading");
     }
     try {
-      const filtered = await this.options.service.loadScan(scanId, this.options.pageUrlFilter(), { signal });
+      const pageUrlFilter = this.options.pageUrlFilter();
+      const filtered = await this.options.service.loadScan(scanId, pageUrlFilter, { signal });
       if (signal.aborted) {
         return;
       }
@@ -118,11 +119,10 @@ class ScanSessionController {
       }
       let crawl = null;
       if (this.options.withCrawlResult?.() === true && filtered.mode === "crawl") {
-        const unfiltered = await this.options.service.loadScan(scanId, [], { signal });
+        crawl = pageUrlFilter.length === 0 ? filtered : await this.options.service.loadScan(scanId, [], { signal });
         if (signal.aborted) {
           return;
         }
-        crawl = unfiltered;
       }
       this._result = filtered;
       this._crawlResult = crawl !== null && crawl.mode === "crawl" ? crawl : null;

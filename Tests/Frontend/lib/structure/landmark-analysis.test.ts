@@ -11,10 +11,7 @@
 // @vitest-environment happy-dom
 
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-    analyzeLandmarks,
-    LANDMARK_SELECTOR,
-} from '../../../../Resources/Private/Source/lib/structure/landmark-analysis.js';
+import { analyzeLandmarks } from '../../../../Resources/Private/Source/lib/structure/landmark-analysis.js';
 import type { LandmarkNode } from '../../../../Resources/Private/Source/lib/structure/types.js';
 
 const flatten = (nodes: LandmarkNode[]): LandmarkNode[] => nodes.flatMap((node) => [node, ...flatten(node.children)]);
@@ -234,10 +231,6 @@ describe('analyzeLandmarks', () => {
         expect(multipleUnlabeledErrors.every((error) => error.severity === 'moderate')).toBe(true);
     });
 
-    // The duplicate/top-level singleton tests use explicit role attributes:
-    // happy-dom cannot evaluate LANDMARK_SELECTOR's self-referential :not()
-    // compounds, so native header/footer never surface as banner/contentinfo
-    // in this suite (see the tripwire tests below).
     it('flags duplicateBanner once per banner instance', () => {
         document.body.innerHTML = `
             <main></main>
@@ -324,49 +317,71 @@ describe('analyzeLandmarks', () => {
         expect(analysis.errors.some((error) => error.key.includes('duplicate'))).toBe(false);
     });
 
-    it('excludes header/footer nested inside sectioning content from banner/contentinfo', () => {
-        // Verified against real Chromium (devtools protocol) that the production
-        // selector (LANDMARK_SELECTOR) correctly matches only the page-level
-        // header/footer and excludes ones nested in article/aside/header/footer/
-        // main/nav/section. happy-dom (pinned ^20.10.6 here) has a matching bug
-        // for the `header header` / `footer footer` self-referential compounds
-        // inside :not() — both querySelectorAll and Element.matches() reject
-        // EVERY header/footer element in the document, even one with no header/
-        // footer ancestor at all. This test pins that current (degraded) in-suite
-        // behavior — no header/footer is ever exposed as banner/contentinfo here,
-        // nested or not — so a future happy-dom upgrade that fixes the bug is
-        // caught by a failing test instead of silently changing landmark output.
-        // The tripwire test below guards the exclusion list itself.
+    it('exposes header and footer as banner and contentinfo only outside sectioning content', () => {
+        // HTML-AAM: nested in article, aside, main, nav or section (the
+        // element or the matching role) a header/footer is generic.
         document.body.innerHTML = `
+            <header>Page header</header>
             <main><header>Header in main</header></main>
             <article><footer>Footer in article</footer></article>
             <section aria-label="Section label"><header>Header in section</header></section>
             <aside><footer>Footer in aside</footer></aside>
             <nav aria-label="Nav"><header>Header in nav</header></nav>
-            <header>Page header</header>
+            <div role="region" aria-label="Role region"><header>Header in a region by role</header></div>
+            <div role="article"><footer>Footer in an article by role</footer></div>
             <footer>Page footer</footer>
         `;
 
         const analysis = analyzeLandmarks(document);
-        const roles = flatten(analysis.nodes)
-            .map((node) => node.role)
-            .sort();
-        expect(roles).toEqual(['complementary', 'main', 'navigation', 'region']);
+        expect(flatten(analysis.nodes).map((node) => node.role)).toEqual([
+            'banner',
+            'main',
+            'region',
+            'complementary',
+            'navigation',
+            'region',
+            'contentinfo',
+        ]);
+        expect(analysis.errors.map((error) => error.key)).toEqual([]);
     });
 
-    it('keeps the sectioning-scope exclusions in the header/footer selector clauses', () => {
-        // Tripwire against deleting or weakening the sectioning-content exclusion
-        // list: happy-dom (^20.10.6) cannot evaluate these :not() compounds in
-        // either selector path (querySelectorAll and Element.matches() both
-        // reject every header/footer once the self-referential `header header` /
-        // `footer footer` compound is present — verified against real Chromium,
-        // which evaluates the full selector correctly), so the behavioral test
-        // above would still pass with the exclusions removed. Pinning the
-        // selector source is the strongest in-suite guard available.
-        for (const tag of ['header', 'footer']) {
-            const scopes = ['article', 'aside', 'footer', 'header', 'main', 'nav', 'section'];
-            const clause = `${tag}:not(${scopes.map((scope) => `${scope} ${tag}`).join(', ')})`;
-            expect(LANDMARK_SELECTOR).toContain(clause);
-        }
+    it('scopes header and footer by exposed sectioning roles, not by tag alone', () => {
+        // A section given another role no longer scopes; a div given the main
+        // role does.
+        document.body.innerHTML = `
+            <div role="main"><header>Title block</header></div>
+            <section role="presentation"><footer>Page footer</footer></section>
+        `;
+
+        expect(flatten(analyzeLandmarks(document).nodes).map((node) => node.role)).toEqual(['main', 'contentinfo']);
+    });
+
+    it('recognizes the search element as a search landmark', () => {
+        document.body.innerHTML = `
+            <main></main>
+            <search><form><input name="q"></form></search>
+        `;
+
+        const analysis = analyzeLandmarks(document);
+        expect(flatten(analysis.nodes).map((node) => node.role)).toEqual(['main', 'search']);
+        expect(analysis.errors).toEqual([]);
+    });
+
+    it('treats an unnamed aside inside sectioning content as generic', () => {
+        // HTML-AAM: scoped to sectioning content an aside is complementary
+        // only with an accessible name; scoped to body or main it always is.
+        document.body.innerHTML = `
+            <main>
+                <aside>Sidebar</aside>
+                <article><aside>Pull quote</aside></article>
+                <article><aside>Pull quote</aside></article>
+                <section><aside aria-label="Related">Related</aside></section>
+            </main>
+        `;
+
+        const analysis = analyzeLandmarks(document);
+        const asides = flatten(analysis.nodes).filter((node) => node.role === 'complementary');
+        expect(asides.map((node) => node.label)).toEqual(['', 'Related']);
+        expect(analysis.errors).toEqual([]);
     });
 });

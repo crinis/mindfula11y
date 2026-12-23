@@ -17,7 +17,9 @@ enum AltTextDemandAuthorizationFailure
 {
     case NO_PAGE_ACCESS;
     case NO_FILE_ACCESS;
+    /** The demand no longer describes its target: a row changed, moved or is gone since it was issued. */
     case INVALID_SNAPSHOT;
-    case FILE_NOT_FOUND;
+    /** The user may not edit the record or the file reference the text is saved to. */
+    case NO_RECORD_ACCESS;
     case NO_FILE_MOUNT_ACCESS;
 }

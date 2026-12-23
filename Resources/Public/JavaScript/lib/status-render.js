@@ -93,7 +93,6 @@ const renderLoadingPlaceholder = (label) => html`<div class="placeholder">
         <span>${label}</span>
     </div>`;
 export {
-  IMPACT_ORDER,
   impactState,
   noticeStateIcon,
   renderCountBadge,

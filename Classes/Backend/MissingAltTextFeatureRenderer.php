@@ -62,9 +62,13 @@ final readonly class MissingAltTextFeatureRenderer
             return $this->noticeResponse($context->moduleTemplate, 'altText.noAccess', ContextualFeedbackSeverity::ERROR, 403);
         }
 
-        // Module data is GET-writable: clamp the page (it feeds the query
-        // OFFSET) and only accept the page-levels values the menu offers.
-        $currentPage = max(1, (int)$context->moduleData->get('currentPage', 1));
+        // The list page is read from the request alone, never from module
+        // data: core persists module data per user, and a stored page number
+        // would reopen every other list (another page, another filter, a
+        // later visit) in the middle. The finder clamps it to the last page.
+        $currentPage = max(1, (int)($context->request->getQueryParams()['currentPage'] ?? 1));
+        // Module data is GET-writable: only accept the page-levels values the
+        // menu offers.
         $pageLevels = $this->menuBuilder->sanitizePageLevels($context->moduleData->get('pageLevels', 0));
         $tableName = (string)$context->moduleData->get('tableName', '');
 

@@ -16,7 +16,8 @@ import {
 } from '../../lib/structure/enrichment.js';
 import type { StructureAnalysisFailureCode } from '../../lib/structure/error.js';
 import { StructureAnalysisError } from '../../lib/structure/error.js';
-import { hasAjaxRoute, postJson } from '../backend-api.js';
+import { postJson } from '../backend-api.js';
+import { RequestError } from '../request-error.js';
 
 /** Must match MAX_RECORDS_PER_REQUEST in Classes/Controller/StructureAnalysisEnrichmentAjaxController.php. */
 const MAX_RECORDS_PER_REQUEST = 200;
@@ -34,12 +35,7 @@ export class StructureAnalysisApi {
         options: { signal: AbortSignal },
     ): Promise<StructureAnalysisTicket> {
         const { signal } = options;
-        const value = await this.post<unknown>(
-            'mindfula11y_structure_ticket_issue',
-            'ticket',
-            { pageId, languageId },
-            signal,
-        );
+        const value = await this.post('mindfula11y_structure_ticket_issue', 'ticket', { pageId, languageId }, signal);
         if (!this.isTicket(value)) {
             throw new StructureAnalysisError('ticket', 'The backend returned an invalid structure analysis ticket.');
         }
@@ -52,12 +48,9 @@ export class StructureAnalysisApi {
     ): Promise<Map<string, StructureRecordMetadata>> {
         const { signal } = options;
         const metadata = new Map<string, StructureRecordMetadata>();
-        if (requests.length === 0) {
-            return metadata;
-        }
         for (let offset = 0; offset < requests.length; offset += MAX_RECORDS_PER_REQUEST) {
             signal.throwIfAborted();
-            const value = await this.post<unknown>(
+            const value = await this.post(
                 'mindfula11y_structure_enrich',
                 'enrich',
                 { records: requests.slice(offset, offset + MAX_RECORDS_PER_REQUEST) },
@@ -75,20 +68,26 @@ export class StructureAnalysisApi {
     }
 
     /**
-     * Posts to a registered AJAX route via the shared transport, restating an
-     * unregistered route as this flow's typed failure code — `postJson` reports it
-     * as a plain Error, which the structure views cannot localize.
+     * Posts to a registered AJAX route via the shared transport. A refusal the
+     * backend explains (a RequestError with its localized reason) and an abort
+     * pass through; every other failure — an unregistered route, a network
+     * error, an unreadable response — is restated as this flow's typed failure
+     * code, which the structure views can localize.
      */
-    private async post<T>(
+    private async post(
         endpointKey: string,
         code: StructureAnalysisFailureCode,
         body: Record<string, unknown>,
         signal: AbortSignal,
-    ): Promise<T> {
-        if (!hasAjaxRoute(endpointKey)) {
-            throw new StructureAnalysisError(code, `The backend AJAX route "${endpointKey}" is not registered.`);
+    ): Promise<unknown> {
+        try {
+            return await postJson<unknown>(endpointKey, body, { signal });
+        } catch (error) {
+            if (error instanceof RequestError || signal.aborted) {
+                throw error;
+            }
+            throw new StructureAnalysisError(code, `The request to the backend AJAX route "${endpointKey}" failed.`);
         }
-        return postJson<T>(endpointKey, body, { signal });
     }
 
     private isTicket(value: unknown): value is StructureAnalysisTicket {

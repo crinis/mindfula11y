@@ -42,7 +42,6 @@ return [
             'languageId' => 0,
             'pageLevels' => 0,
             'tableName' => '',
-            'currentPage' => 1,
             'filterFileMetaData' => true,
             'showDecorative' => false,
             'showAllReferences' => false,

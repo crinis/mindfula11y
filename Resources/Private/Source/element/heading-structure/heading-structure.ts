@@ -307,14 +307,16 @@ export class HeadingStructure extends StructureView<HeadingNode> {
 
     /**
      * Errors rendered as cues inside the affected row itself. Every node
-     * finding renders in-row except an ordinary heading's skipped level: its
-     * missing-level placeholder row (see placeholderEntry()) already IS the finding,
-     * placed where the missing level belongs, so an in-row chip would only
-     * duplicate it. Container rows keep their attributed hierarchy finding
-     * in-row — they never render placeholders.
+     * finding renders in-row except a skipped level that placeholder rows
+     * show: the missing-level placeholder (see placeholderEntry()) already IS
+     * the finding, placed where the missing level belongs, so an in-row chip
+     * would only duplicate it. Without placeholders the finding stays in the
+     * row — on a container, which never renders them, and on a heading that
+     * skips a level at one viewport only (the merged node carries the other
+     * viewport's gap-free position).
      */
     private inRowErrors(node: HeadingNode): StructureError[] {
-        if (node.kind === 'container') {
+        if (node.skippedLevels === 0) {
             return node.errors;
         }
         return node.errors.filter((error) => error.key !== HEADING_ERROR_KEYS.skippedLevel);

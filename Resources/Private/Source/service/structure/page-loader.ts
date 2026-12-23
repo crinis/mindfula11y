@@ -8,7 +8,7 @@
  * (at your option) any later version.
  */
 
-import { StructureAnalysisError } from '../../lib/structure/error.js';
+import { StructureAnalysisError, type StructureAnalysisFailureCode } from '../../lib/structure/error.js';
 import type { StructureAnalysisInitializeMessage } from '../../lib/structure/protocol.js';
 import {
     isStructureAnalysisReadyMessage,
@@ -45,6 +45,15 @@ const pageUrlOf = (ticketUrl: string): string | null => {
         return null;
     }
 };
+
+/**
+ * A redirect status is not a failed render. The ticketed request never follows
+ * a redirect off its signed target: a page that only redirects — a shortcut,
+ * a link to an external URL — is answered with that status on an empty
+ * document, which the runner reports like any other non-2xx status.
+ */
+const failureCodeOf = (code: 'http' | 'analysis', status: number | undefined): StructureAnalysisFailureCode =>
+    code === 'http' && status !== undefined && status >= 300 && status < 400 ? 'redirect' : code;
 
 export interface StructureRenderOptions {
     pageId: number;
@@ -198,7 +207,13 @@ export class RenderedPageLoader {
                             return;
                         case 'error':
                             settle(() =>
-                                reject(new StructureAnalysisError(parsed.code, parsed.message, parsed.status)),
+                                reject(
+                                    new StructureAnalysisError(
+                                        failureCodeOf(parsed.code, parsed.status),
+                                        parsed.message,
+                                        parsed.status,
+                                    ),
+                                ),
                             );
                             return;
                         case 'invalid-result':

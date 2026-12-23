@@ -46,7 +46,6 @@ use TYPO3\CMS\Core\Utility\RootlineUtility;
 final readonly class PagePreviewService
 {
     public function __construct(
-        private PermissionService $permissionService,
         private ModuleSettingsService $moduleSettingsService,
         private ConnectionPool $connectionPool,
         private BackendUserProvider $backendUserProvider,

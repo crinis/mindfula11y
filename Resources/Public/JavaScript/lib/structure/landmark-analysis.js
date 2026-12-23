@@ -1,6 +1,11 @@
 import { createErrorCollector, groupBy } from "./analysis.js";
 import { extractRecord, indexStructureNodes } from "./annotations.js";
-import { explicitRole, resolveExposure } from "./element-exposure.js";
+import {
+  explicitRole,
+  resolveExposure,
+  resolveNameFromAttributes,
+  resolveNameFromContent
+} from "./element-exposure.js";
 const ERROR_KEYS = {
   missingMain: "mindfula11y.structure.landmarks.error.missingMain",
   duplicateMain: "mindfula11y.structure.landmarks.error.duplicateMain",
@@ -27,63 +32,39 @@ const LANDMARK_ROLES = /* @__PURE__ */ new Set([
   "search",
   "form"
 ]);
-const NATIVE_LANDMARK_SELECTOR = [
-  "main",
-  "nav",
-  "aside",
-  "form",
-  "header:not(article header, aside header, footer header, header header, main header, nav header, section header)",
-  "footer:not(article footer, aside footer, footer footer, header footer, main footer, nav footer, section footer)",
-  "section[aria-label]",
-  "section[aria-labelledby]",
-  "section[title]"
-].join(", ");
+const NATIVE_LANDMARK_SELECTOR = "main, nav, aside, search, form, section, header, footer";
 const LANDMARK_SELECTOR = `[role], ${NATIVE_LANDMARK_SELECTOR}`;
-const IMPLICIT_ROLES = {
-  main: "main",
-  nav: "navigation",
-  aside: "complementary",
-  header: "banner",
-  footer: "contentinfo",
-  form: "form"
-};
-const resolveLabelledby = (element, doc) => {
-  const labelledby = element.getAttribute("aria-labelledby")?.trim() ?? "";
-  if (labelledby === "") {
-    return "";
+const SECTIONING_SCOPE = "article:not([role]), aside:not([role]), nav:not([role]), section:not([role]), [role=article], [role=complementary], [role=navigation], [role=region]";
+const SECTIONING_OR_MAIN_SCOPE = `${SECTIONING_SCOPE}, main:not([role]), [role=main]`;
+const isNestedIn = (element, scope) => (element.parentElement?.closest(scope) ?? null) !== null;
+const nativeRole = (element, label) => {
+  switch (element.tagName.toLowerCase()) {
+    case "main":
+      return "main";
+    case "nav":
+      return "navigation";
+    case "search":
+      return "search";
+    case "form":
+      return label !== "" ? "form" : "";
+    case "section":
+      return label !== "" ? "region" : "";
+    case "aside":
+      return label !== "" || !isNestedIn(element, SECTIONING_SCOPE) ? "complementary" : "";
+    case "header":
+      return isNestedIn(element, SECTIONING_OR_MAIN_SCOPE) ? "" : "banner";
+    case "footer":
+      return isNestedIn(element, SECTIONING_OR_MAIN_SCOPE) ? "" : "contentinfo";
+    default:
+      return "";
   }
-  return labelledby.split(/\s+/).map((id) => doc.getElementById(id)?.textContent?.trim() ?? "").filter((text) => text !== "").join(" ");
 };
-const resolveAccessibleName = (element, doc, contentFallback = () => "") => resolveLabelledby(element, doc) || (element.getAttribute("aria-label")?.trim() ?? "") || contentFallback() || (element.getAttribute("title")?.trim() ?? "");
 const resolveRole = (element, label) => {
   const role = explicitRole(element);
-  if (role !== "" && role !== "none" && role !== "presentation") {
-    return role;
-  }
-  if (!element.matches(NATIVE_LANDMARK_SELECTOR)) {
-    return "";
-  }
-  const tagName = element.tagName.toLowerCase();
-  if (tagName === "section") {
-    return label !== "" ? "region" : "";
-  }
-  if (tagName === "form" && label === "") {
-    return "";
-  }
-  return IMPLICIT_ROLES[tagName] ?? "";
+  return role !== "" && role !== "none" && role !== "presentation" ? role : nativeRole(element, label);
 };
-const resolveLinkName = (link, doc) => resolveAccessibleName(
-  link,
-  doc,
-  () => [
-    link.textContent ?? "",
-    ...Array.from(link.querySelectorAll('img[alt], input[type="image"][alt]')).map(
-      (element) => element.getAttribute("alt") ?? ""
-    )
-  ].join(" ").replace(/\s+/g, " ").trim()
-);
 const navigationSignature = (element, doc, isExposed) => {
-  const links = Array.from(element.querySelectorAll("a[href]")).filter(isExposed).map((link) => `${resolveLinkName(link, doc)}\0${link.href}`).sort();
+  const links = Array.from(element.querySelectorAll("a[href]")).filter(isExposed).map((link) => `${resolveNameFromContent(link, doc)}\0${link.href}`).sort();
   return links.length === 0 ? "" : JSON.stringify(links);
 };
 const analyzeLandmarks = (doc, options = {}) => {
@@ -93,7 +74,7 @@ const analyzeLandmarks = (doc, options = {}) => {
   const labelOf = (element) => {
     let label = labels.get(element);
     if (label === void 0) {
-      label = resolveAccessibleName(element, doc);
+      label = resolveNameFromAttributes(element, doc);
       labels.set(element, label);
     }
     return label;
@@ -206,6 +187,5 @@ const analyzeLandmarks = (doc, options = {}) => {
   return { nodes: rootNodes, errors: collector.errors };
 };
 export {
-  LANDMARK_SELECTOR,
   analyzeLandmarks
 };

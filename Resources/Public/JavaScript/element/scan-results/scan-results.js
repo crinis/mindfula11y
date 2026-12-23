@@ -16,13 +16,13 @@ import "@typo3/backend/element/icon-element.js";
 import { scrollIntoViewCentered } from "../../lib/dom.js";
 import { AiAuditStatus, violationGroupKey } from "../../lib/scan/types.js";
 import {
-  IMPACT_ORDER,
   impactState,
   renderDisclosureMarker,
   renderExternalLink,
   renderFindingPill,
   renderNoticeBody
 } from "../../lib/status-render.js";
+import { IMPACT_ORDER } from "../../lib/types.js";
 import { safeHttpUrl } from "../../lib/url.js";
 import "../notice/notice.js";
 import { baseStyles } from "../../styles/base-styles.js";

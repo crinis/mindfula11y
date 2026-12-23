@@ -38,6 +38,7 @@ import {
 import { StructureAnalysisError } from "../../lib/structure/error.js";
 import { aggregateFindings, enabledDomains, pageErrors, severityCounts } from "../../lib/structure/findings.js";
 import { TabsController } from "../../lib/tabs.js";
+import { errorView, RequestError } from "../../service/request-error.js";
 import { StructureAnalysisCoordinator } from "../../service/structure/coordinator.js";
 import { baseStyles } from "../../styles/base-styles.js";
 import buttonStyles from "../../styles/button.css.js";
@@ -68,6 +69,7 @@ const DOMAINS = {
             ></mindfula11y-landmark-structure>`
   }
 };
+const isRedirect = (error) => error instanceof StructureAnalysisError && error.code === "redirect";
 const DEFAULT_DOMAIN = "headings";
 let Structure = class extends LitElement {
   constructor() {
@@ -188,10 +190,19 @@ let Structure = class extends LitElement {
       return nothing;
     }
     const error = this.analyzeTask.error;
-    const description = error instanceof StructureAnalysisError ? lll(`mindfula11y.structure.error.rendering.${error.code}`) : lll("mindfula11y.structure.error.rendering.description");
-    return html`<mindfula11y-notice state="danger">
-            ${renderNoticeBody({ title: lll("mindfula11y.structure.error.rendering"), description })}
-        </mindfula11y-notice>`;
+    if (isRedirect(error)) {
+      return html`<mindfula11y-notice state="info">
+                ${renderNoticeBody({
+        title: lll("mindfula11y.structure.redirect"),
+        description: lll("mindfula11y.structure.redirect.description")
+      })}
+            </mindfula11y-notice>`;
+    }
+    const view = error instanceof RequestError ? errorView(error, "mindfula11y.structure.error.rendering") : {
+      title: lll("mindfula11y.structure.error.rendering"),
+      description: error instanceof StructureAnalysisError ? lll(`mindfula11y.structure.error.rendering.${error.code}`) : lll("mindfula11y.structure.error.rendering.description")
+    };
+    return html`<mindfula11y-notice state="danger">${renderNoticeBody(view)}</mindfula11y-notice>`;
   }
   /**
    * Rendered outside the status region — see `renderStatusRegion`.
@@ -201,10 +212,10 @@ let Structure = class extends LitElement {
    * succeed.
    */
   renderErrorActions() {
-    if (this.analyzeTask.status !== TaskStatus.ERROR) {
+    const error = this.analyzeTask.error;
+    if (this.analyzeTask.status !== TaskStatus.ERROR || isRedirect(error)) {
       return nothing;
     }
-    const error = this.analyzeTask.error;
     const pageUrl = error instanceof StructureAnalysisError ? error.pageUrl : void 0;
     return html`<div class="error-actions">
             <button

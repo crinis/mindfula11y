@@ -64,8 +64,8 @@ enum AriaLandmark: string
      * The preferred native HTML element for this landmark role. Always prefers native
      * HTML elements over the generic "div + role" fallback.
      *
-     * Keep in sync with the IMPLICIT_ROLES map in
-     * Resources/Private/Source/lib/structure/landmark-analysis.ts (that map is the inverse:
+     * Keep in sync with nativeRole() in
+     * Resources/Private/Source/lib/structure/landmark-analysis.ts (the inverse:
      * element -> role, this is role -> element).
      *
      * @return string The native HTML element name, or 'div' when no landmark-specific

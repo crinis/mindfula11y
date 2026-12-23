@@ -206,7 +206,8 @@ export class ScanSessionController implements ReactiveController {
             this.setState('loading');
         }
         try {
-            const filtered = await this.options.service.loadScan(scanId, this.options.pageUrlFilter(), { signal });
+            const pageUrlFilter = this.options.pageUrlFilter();
+            const filtered = await this.options.service.loadScan(scanId, pageUrlFilter, { signal });
             if (signal.aborted) {
                 return;
             }
@@ -217,13 +218,14 @@ export class ScanSessionController implements ReactiveController {
             let crawl: ScanResult | null = null;
             // Sequential and keyed off the first response: the unfiltered fetch
             // only makes sense once we know the stored scan actually is a crawl,
-            // so an ordinary page scan never issues the second request.
+            // so an ordinary page scan never issues the second request — and
+            // neither does a load that was not filtered to begin with.
             if (this.options.withCrawlResult?.() === true && filtered.mode === 'crawl') {
-                const unfiltered = await this.options.service.loadScan(scanId, [], { signal });
+                crawl =
+                    pageUrlFilter.length === 0 ? filtered : await this.options.service.loadScan(scanId, [], { signal });
                 if (signal.aborted) {
                     return;
                 }
-                crawl = unfiltered;
             }
             this._result = filtered;
             this._crawlResult = crawl !== null && crawl.mode === 'crawl' ? crawl : null;

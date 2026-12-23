@@ -92,6 +92,14 @@
                 <source>Retry</source>
                 <target>Erneut versuchen</target>
             </trans-unit>
+            <trans-unit id="structure.redirect" resname="structure.redirect">
+                <source>No page structure to check</source>
+                <target>Keine Seitenstruktur zu prüfen</target>
+            </trans-unit>
+            <trans-unit id="structure.redirect.description" resname="structure.redirect.description">
+                <source>This page redirects to another address, as shortcuts and links to external URLs do, and shows no content of its own.</source>
+                <target>Diese Seite leitet auf eine andere Adresse weiter, wie es Verweise und Links zu externen URLs tun, und zeigt keine eigenen Inhalte.</target>
+            </trans-unit>
             <trans-unit id="structure.error.rendering" resname="structure.error.rendering">
                 <source>Page structure could not be rendered</source>
                 <target>Seitenstruktur konnte nicht gerendert werden</target>
@@ -594,10 +602,6 @@
                 <source>Landmark role</source>
                 <target>Landmark-Rolle</target>
             </trans-unit>
-            <trans-unit id="structure.landmarks.error.roleSelect" resname="structure.landmarks.error.roleSelect">
-                <source>Select a valid landmark role.</source>
-                <target>Bitte wählen Sie eine gültige Landmark-Rolle.</target>
-            </trans-unit>
             <trans-unit id="structure.landmarks.role.none" resname="structure.landmarks.role.none">
                 <source>No landmark (none)</source>
                 <target>Kein Landmark (none)</target>
@@ -802,14 +806,6 @@
             <trans-unit id="error.noFileMountAccess.description" resname="error.noFileMountAccess.description">
                 <source>You do not have permission to read this file. The file may be outside your file mount boundaries.</source>
                 <target>Sie haben keine Berechtigung, diese Datei zu lesen. Die Datei befindet sich möglicherweise außerhalb Ihrer Dateifreigaben.</target>
-            </trans-unit>
-            <trans-unit id="error.fileNotFound" resname="error.fileNotFound">
-                <source>File not found</source>
-                <target>Datei nicht gefunden</target>
-            </trans-unit>
-            <trans-unit id="error.fileNotFound.description" resname="error.fileNotFound.description">
-                <source>The file could not be found. It may have been deleted or moved since this form was opened.</source>
-                <target>Die Datei konnte nicht gefunden werden. Sie wurde möglicherweise gelöscht oder verschoben, seit dieses Formular geöffnet wurde.</target>
             </trans-unit>
 
             <!-- Scan -->

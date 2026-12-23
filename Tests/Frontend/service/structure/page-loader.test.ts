@@ -188,6 +188,41 @@ describe('RenderedPageLoader', () => {
         await expect(loading).rejects.toMatchObject({ code: 'http', status: 404 });
     });
 
+    it('reports a redirect status as its own failure, apart from a failed render', async () => {
+        const controller = new AbortController();
+        const loader = createLoader();
+        const loading = loader.load('mobile', document.body, controller.signal, {
+            pageId: 1,
+            languageId: 0,
+            headings: true,
+            landmarks: true,
+        });
+        await Promise.resolve();
+        const frame = document.querySelector('[data-structure-analysis-frame]') as HTMLIFrameElement;
+        const contentWindow = frame.contentWindow as Window;
+        const postMessageSpy = vi.spyOn(contentWindow, 'postMessage');
+
+        window.dispatchEvent(
+            new MessageEvent('message', {
+                source: contentWindow,
+                data: { protocol: STRUCTURE_ANALYSIS_PROTOCOL, type: 'ready', requestId: REQUEST_ID },
+            }),
+        );
+        const port2 = transferredPort(postMessageSpy);
+
+        // A shortcut page: the ticketed request answers with the redirect's
+        // status on an empty document instead of following it.
+        port2.postMessage({
+            protocol: STRUCTURE_ANALYSIS_PROTOCOL,
+            type: 'error',
+            requestId: REQUEST_ID,
+            code: 'http',
+            status: 307,
+        });
+
+        await expect(loading).rejects.toMatchObject({ code: 'redirect', status: 307 });
+    });
+
     it('rejects with a payload error when an addressed result fails validation', async () => {
         const controller = new AbortController();
         const loader = createLoader();

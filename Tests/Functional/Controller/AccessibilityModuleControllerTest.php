@@ -45,13 +45,13 @@ final class AccessibilityModuleControllerTest extends AbstractAuthorizationTestC
         $this->writeDefaultSiteConfiguration();
     }
 
-    private function buildModuleRequest(int $pageId, array $moduleProperties = []): ServerRequestInterface
+    private function buildModuleRequest(int $pageId, array $moduleProperties = [], array $queryParams = []): ServerRequestInterface
     {
         $module = $this->get(ModuleProvider::class)->getModule('mindfula11y_accessibility');
         self::assertNotNull($module, 'module is registered');
 
         $request = (new ServerRequest('https://typo3-testing.local/typo3/module/web/mindfula11y?id=' . $pageId, 'GET'))
-            ->withQueryParams(['id' => $pageId])
+            ->withQueryParams(['id' => $pageId] + $queryParams)
             ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_BE)
             ->withAttribute('module', $module)
             // BackendViewFactory resolves the module template paths from the
@@ -64,7 +64,6 @@ final class AccessibilityModuleControllerTest extends AbstractAuthorizationTestC
                 'languageId' => 0,
                 'feature' => 'overview',
                 'pageLevels' => 0,
-                'currentPage' => 1,
                 'tableName' => '',
             ]));
 
@@ -182,7 +181,7 @@ final class AccessibilityModuleControllerTest extends AbstractAuthorizationTestC
     }
 
     /**
-     * currentPage is GET-writable: an extreme value saturates the int cast at
+     * currentPage is a GET parameter: an extreme value saturates the int cast at
      * PHP_INT_MAX, so the offset multiplication would overflow to a float and
      * fatal on the int-typed finder parameter. The renderer must clamp to the
      * actual last page instead.
@@ -191,10 +190,11 @@ final class AccessibilityModuleControllerTest extends AbstractAuthorizationTestC
     {
         $this->logInBackendUser(2);
 
-        $response = $this->mainAction($this->buildModuleRequest(10, [
-            'feature' => 'missingAltText',
-            'currentPage' => '99999999999999999999',
-        ]));
+        $response = $this->mainAction($this->buildModuleRequest(
+            10,
+            ['feature' => 'missingAltText'],
+            ['currentPage' => '99999999999999999999'],
+        ));
 
         self::assertSame(200, $response->getStatusCode());
     }
@@ -249,26 +249,33 @@ final class AccessibilityModuleControllerTest extends AbstractAuthorizationTestC
     }
 
     /**
+     * The list page is where the editor is in one list, not a preference:
+     * only a pagination link's own parameter selects it. A page number kept
+     * in the stored module data would reopen every other list — another
+     * page of the tree, another filter, a later visit — in the middle.
+     */
+    public function testListPageComesFromTheRequestNotFromStoredModuleData(): void
+    {
+        $this->insertAltlessReferences(101);
+        $this->logInBackendUser(2);
+        $currentPage = function (ServerRequestInterface $request): string {
+            preg_match('/currentPage=(\d+)[^>]*aria-current="page"/', $this->body($this->mainAction($request)), $matches);
+            return $matches[1] ?? '';
+        };
+
+        self::assertSame('2', $currentPage($this->buildModuleRequest(10, ['feature' => 'missingAltText'], ['currentPage' => '2'])));
+        self::assertSame('1', $currentPage($this->buildModuleRequest(10, ['feature' => 'missingAltText', 'currentPage' => 2])));
+    }
+
+    /**
      * The pagination links carry the resolved view state, like the doc-header
      * menu links: a manipulated negative languageId is clamped to 0 for the
      * queries and must not be written back into the next page's link.
      */
     public function testPaginationLinksCarryTheClampedLanguage(): void
     {
-        // 101 altless references on content 100 (page 10): two list pages.
-        $connection = $this->getConnectionPool()->getConnectionForTable('sys_file_reference');
-        for ($uid = 1000; $uid <= 1100; $uid++) {
-            $connection->insert('sys_file_reference', [
-                'uid' => $uid,
-                'pid' => 10,
-                'uid_local' => 1,
-                'uid_foreign' => 100,
-                'tablenames' => 'tt_content',
-                'fieldname' => 'assets',
-                'sys_language_uid' => 0,
-                'alternative' => '',
-            ]);
-        }
+        // Two list pages.
+        $this->insertAltlessReferences(101);
         $this->logInBackendUser(2);
 
         $response = $this->mainAction($this->buildModuleRequest(10, [
@@ -389,6 +396,24 @@ final class AccessibilityModuleControllerTest extends AbstractAuthorizationTestC
         $multiLevel = $this->mainAction($this->buildModuleRequest(910, ['feature' => 'scan', 'scanPageLevels' => 1]));
         self::assertStringNotContainsString($restrictedTitle, $this->body($multiLevel));
         self::assertStringContainsString('mindfula11y-scan', $this->body($multiLevel));
+    }
+
+    /** Altless references on content 100 (page 10); the list shows 100 per page. */
+    private function insertAltlessReferences(int $count): void
+    {
+        $connection = $this->getConnectionPool()->getConnectionForTable('sys_file_reference');
+        for ($uid = 1000; $uid < 1000 + $count; $uid++) {
+            $connection->insert('sys_file_reference', [
+                'uid' => $uid,
+                'pid' => 10,
+                'uid_local' => 1,
+                'uid_foreign' => 100,
+                'tablenames' => 'tt_content',
+                'fieldname' => 'assets',
+                'sys_language_uid' => 0,
+                'alternative' => '',
+            ]);
+        }
     }
 
     private function body(\Psr\Http\Message\ResponseInterface $response): string

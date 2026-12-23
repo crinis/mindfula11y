@@ -594,6 +594,24 @@ describe('ScanSessionController', () => {
         expect(controller.crawlResult?.totalIssueCount).toBe(9);
     });
 
+    it('reuses an already unfiltered load as the crawl result instead of requesting it twice', async () => {
+        const service = createFakeService();
+        service.loadScan.mockResolvedValue(makeResult(ScanStatus.Completed, { mode: 'crawl', totalIssueCount: 9 }));
+        const { controller } = build(service, {
+            scanId: () => 'attr',
+            pageUrlFilter: () => [],
+            withCrawlResult: () => true,
+        });
+
+        controller.hostConnected();
+        await flush();
+
+        // Every poll would otherwise spend two requests of the scanner's
+        // shared rate limit on the same answer.
+        expect(service.loadScan).toHaveBeenCalledTimes(1);
+        expect(controller.crawlResult?.totalIssueCount).toBe(9);
+    });
+
     it('does not fetch the unfiltered crawl result for an ordinary page scan', async () => {
         const service = createFakeService();
         service.loadScan.mockResolvedValue(makeResult(ScanStatus.Completed, { mode: 'default' }));

@@ -20,6 +20,7 @@ const pageUrlOf = (ticketUrl) => {
     return null;
   }
 };
+const failureCodeOf = (code, status) => code === "http" && status !== void 0 && status >= 300 && status < 400 ? "redirect" : code;
 const abortReason = (signal) => signal.reason ?? new DOMException("Structure analysis rendering was cancelled.", "AbortError");
 class RenderedPageLoader {
   constructor(service) {
@@ -108,7 +109,13 @@ class RenderedPageLoader {
               return;
             case "error":
               settle(
-                () => reject(new StructureAnalysisError(parsed.code, parsed.message, parsed.status))
+                () => reject(
+                  new StructureAnalysisError(
+                    failureCodeOf(parsed.code, parsed.status),
+                    parsed.message,
+                    parsed.status
+                  )
+                )
               );
               return;
             case "invalid-result":

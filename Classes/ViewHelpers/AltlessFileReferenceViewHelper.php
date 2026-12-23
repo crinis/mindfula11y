@@ -166,12 +166,17 @@ class AltlessFileReferenceViewHelper extends AbstractTagBasedViewHelper
 
         [$recordTableName, $recordColumnName, $recordUid] = $this->getRecordCoordinates($fileReference);
 
-        // Coordinates and the cheap grants first: the record is only fetched
-        // for a reference the user could edit at all.
+        // The reference first: the alternative text is saved to that row, so
+        // its table and field grants and the permissions of the page it is
+        // stored on decide — a parent the user may edit is not enough. The
+        // parent is only fetched for a reference the user could edit at all.
         $record = $recordTableName !== ''
             && $recordColumnName !== ''
-            && $this->permissionService->checkTableWriteAccess('sys_file_reference')
-            && $this->permissionService->checkNonExcludeFields('sys_file_reference', ['alternative'])
+            && $this->permissionService->checkRecordEditAccess(
+                'sys_file_reference',
+                $fileReference->getOriginalResource()->getReferenceProperties(),
+                ['alternative'],
+            )
             ? BackendUtility::getRecordWSOL($recordTableName, $recordUid)
             : null;
 

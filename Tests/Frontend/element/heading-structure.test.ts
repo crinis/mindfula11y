@@ -355,6 +355,25 @@ describe('HeadingStructure', () => {
         expect(view.renderRoot.querySelector('[data-issue-kind="missing-level"] [data-missing]')).toBeNull();
     });
 
+    it('keeps a skipped level in the row when it exists at one viewport only and no placeholder shows it', async () => {
+        // h2 is hidden at mobile width: the merged tree places the h3 under
+        // the (desktop) h2 with no level missing, but mobile still skips one.
+        const mobileSkip: StructureError = {
+            ...makeError('mindfula11y.structure.headings.error.skippedLevel', 'h3'),
+            viewports: ['mobile'],
+        };
+        const view = await mount([
+            makeNode('h1', {
+                level: 1,
+                children: [makeNode('h2', { children: [makeNode('h3', { level: 3, errors: [mobileSkip] })] })],
+            }),
+        ]);
+
+        expect(view.renderRoot.querySelector('[data-issue-kind="missing-level"]')).toBeNull();
+        const issue = view.renderRoot.querySelector('[data-node-id="h3"] .row-issues > .notice.issue');
+        expect(issue?.textContent).toContain('mindfula11y.structure.headings.error.skippedLevel');
+    });
+
     it('renders ancestor and sibling levels as explicitly inherited instead of locally editable', async () => {
         const source = makeNode('source', {
             relationId: 'source',

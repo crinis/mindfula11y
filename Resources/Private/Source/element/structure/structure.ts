@@ -56,6 +56,7 @@ import type {
 } from '../../lib/structure/types.js';
 import { type TabDescriptor, TabsController } from '../../lib/tabs.js';
 import type { ImpactSeverity } from '../../lib/types.js';
+import { errorView, RequestError } from '../../service/request-error.js';
 import { StructureAnalysisCoordinator } from '../../service/structure/coordinator.js';
 import { baseStyles } from '../../styles/base-styles.js';
 import buttonStyles from '../../styles/button.css.js';
@@ -114,6 +115,13 @@ const DOMAINS: Record<StructureDomain, DomainDescriptor> = {
             ></mindfula11y-landmark-structure>`,
     },
 };
+
+/**
+ * A page that only redirects has no structure of its own. That is how the
+ * page is set up, not a failed analysis: it gets a calm explanation instead
+ * of the error notice, and no Retry, which could not change the outcome.
+ */
+const isRedirect = (error: unknown): boolean => error instanceof StructureAnalysisError && error.code === 'redirect';
 
 /** Domain shown before access is known and to fall back to once it changes. */
 const DEFAULT_DOMAIN: StructureDomain = 'headings';
@@ -291,15 +299,28 @@ export class Structure extends LitElement {
             return nothing;
         }
         const error = this.analyzeTask.error;
-        // Typed failures get a code-specific description; everything else
-        // (unexpected exceptions, non-typed rejections) keeps the generic one.
-        const description =
-            error instanceof StructureAnalysisError
-                ? lll(`mindfula11y.structure.error.rendering.${error.code}`)
-                : lll('mindfula11y.structure.error.rendering.description');
-        return html`<mindfula11y-notice state="danger">
-            ${renderNoticeBody({ title: lll('mindfula11y.structure.error.rendering'), description })}
-        </mindfula11y-notice>`;
+        if (isRedirect(error)) {
+            return html`<mindfula11y-notice state="info">
+                ${renderNoticeBody({
+                    title: lll('mindfula11y.structure.redirect'),
+                    description: lll('mindfula11y.structure.redirect.description'),
+                })}
+            </mindfula11y-notice>`;
+        }
+        // A refusal the backend explained (no preview for this page, say)
+        // shows that reason. Typed failures get a code-specific description;
+        // everything else (unexpected exceptions) keeps the generic one.
+        const view =
+            error instanceof RequestError
+                ? errorView(error, 'mindfula11y.structure.error.rendering')
+                : {
+                      title: lll('mindfula11y.structure.error.rendering'),
+                      description:
+                          error instanceof StructureAnalysisError
+                              ? lll(`mindfula11y.structure.error.rendering.${error.code}`)
+                              : lll('mindfula11y.structure.error.rendering.description'),
+                  };
+        return html`<mindfula11y-notice state="danger">${renderNoticeBody(view)}</mindfula11y-notice>`;
     }
 
     /**
@@ -310,10 +331,10 @@ export class Structure extends LitElement {
      * succeed.
      */
     private renderErrorActions(): TemplateResult | typeof nothing {
-        if (this.analyzeTask.status !== TaskStatus.ERROR) {
+        const error = this.analyzeTask.error;
+        if (this.analyzeTask.status !== TaskStatus.ERROR || isRedirect(error)) {
             return nothing;
         }
-        const error = this.analyzeTask.error;
         const pageUrl = error instanceof StructureAnalysisError ? error.pageUrl : undefined;
         return html`<div class="error-actions">
             <button

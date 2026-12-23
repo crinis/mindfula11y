@@ -1,6 +1,6 @@
 import { createErrorCollector } from "./analysis.js";
 import { extractChildTypeRecord, extractRecord, indexStructureNodes } from "./annotations.js";
-import { explicitRole, isElementExposed, resolveExposure } from "./element-exposure.js";
+import { explicitRole, isElementExposed, resolveExposure, resolveNameFromContent } from "./element-exposure.js";
 import { HEADING_ERROR_KEYS } from "./types.js";
 const CONTAINER_SELECTOR = "[data-mindfula11y-container]";
 const DEMOTED_SELECTOR = "[data-mindfula11y-demoted]";
@@ -80,7 +80,7 @@ const analyzeHeadings = (doc, options = {}) => {
       kind,
       level,
       ...rawType === "p" || rawType === "div" ? { nonHeadingType: rawType } : {},
-      label: kind === "demoted" ? element.textContent?.trim() ?? "" : "",
+      label: kind === "demoted" ? resolveNameFromContent(element, doc) : "",
       availableTypes: {},
       availableChildTypes: {},
       record: extractRecord(element),
@@ -116,7 +116,7 @@ const analyzeHeadings = (doc, options = {}) => {
     const record = extractHeadingRecord(element, level);
     const relationId = element.dataset.mindfula11yRelationId ?? "";
     const nodeId = index.get(element)?.id ?? "";
-    const label = element.textContent?.trim() ?? "";
+    const label = resolveNameFromContent(element, doc);
     while ((parentStack.at(-1)?.level ?? 0) >= level) {
       parentStack.pop();
     }
