@@ -22,13 +22,17 @@ declare(strict_types=1);
 
 namespace MindfulMarkup\MindfulA11y\ViewHelpers\Heading;
 
-use MindfulMarkup\MindfulA11y\ViewHelpers\AbstractHeadingViewHelper;
+use MindfulMarkup\MindfulA11y\Domain\Model\HeadingRelation;
 use MindfulMarkup\MindfulA11y\Enum\HeadingType;
+use MindfulMarkup\MindfulA11y\ViewHelpers\AbstractHeadingViewHelper;
+use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
 
 /**
- * Renders a heading tag as a descendant of a referenced ancestor heading.
+ * Renders a heading tag as a descendant of an ancestor heading.
  *
- * This ViewHelper uses the `ancestorId` argument to fetch the heading relation previously registered for that ancestor (see
+ * Without an `ancestorId`, the ancestor is the content element being rendered: its stored heading type and child type
+ * give the level, with no ids to wire and independent of rendering order and page cache (see resolveAncestorRelation()).
+ * With an `ancestorId`, the heading relation previously registered for that ancestor is used (see
  * HeadingRelationRegistry's class docblock for the "must render before" ordering constraint this depends on). If the ancestor comes after, the heading type cannot be determined
  * from the registry, and you must provide the `type` argument or the record arguments (`recordUid`, `recordTableName`, `recordColumnName`).
  *
@@ -43,14 +47,16 @@ use MindfulMarkup\MindfulA11y\Enum\HeadingType;
  * A `relationId` argument registers this heading's own relation, so nested descendants can derive from it and the
  * hierarchy composes one level per nesting.
  *
- * During a validated structure-analysis request, a data attribute with the ancestorId is added; the heading-structure
- * module renders derived rows read-only with a jump to the container row that owns the shared child-type column.
+ * During a validated structure-analysis request, a data attribute with the ancestorId — or, without one, with the record
+ * the heading derives from — is added; the heading-structure module renders derived rows read-only with a jump to the
+ * container row that owns the shared child-type column.
  *
  * Resolution cascade (see AbstractHeadingViewHelper::resolveHeadingType()):
  * - If the `type` argument is provided, it is validated and used directly, unincremented, as the tag name.
  * - Otherwise, if the `ancestorId` argument refers to an ancestor that appears before this ViewHelper in the template,
  *   the ancestor's configured child type (verbatim + levels - 1) or its own level (+ levels) is used as the tag name.
- * - If neither of the above applies, but record arguments are provided, the heading type is resolved from the database, incremented, and used as the tag name.
+ * - If neither of the above applies, but record arguments are provided, the record's child type or heading type is resolved from the database by the same rule.
+ * - Without an `ancestorId` and record arguments, the content element being rendered is the ancestor, by the same rule.
  * - If none of these sources are available, the default tag is used.
  *
  * Example usage:
@@ -76,7 +82,7 @@ class DescendantViewHelper extends AbstractHeadingViewHelper
     public function initializeArguments(): void
     {
         parent::initializeArguments();
-        $this->registerArgument('ancestorId', 'string', 'The relationId of the heading ancestor.', true);
+        $this->registerArgument('ancestorId', 'string', 'The relationId of the heading ancestor. Without it, the ancestor is the content element being rendered.', false, null);
         $this->registerArgument('levels', 'int', 'How many levels to increment the heading type.', false, 1);
         $this->registerArgument('relationId', 'string', 'Registers this heading under this identifier so nested descendant/sibling headings can derive from it.', false, null);
         $this->registerCommonHeadingArguments();
@@ -98,18 +104,16 @@ class DescendantViewHelper extends AbstractHeadingViewHelper
     }
 
     /**
-     * Resolves the heading type from the ancestor's registered relation: an explicitly
+     * Resolves the heading type from the ancestor's relation: an explicitly
      * configured child type wins (verbatim semantics, see transformResolvedType()),
      * otherwise the ancestor's own level is used (increment semantics). Null when the
-     * ancestor is unknown or registered no type at all.
+     * ancestor is unknown or has no type at all.
      *
      * @return HeadingType|null
      */
     protected function resolveRelatedHeadingType(): ?HeadingType
     {
-        // Cast: Fluid 4 (TYPO3 13) passes an integer value (e.g. {data.uid})
-        // into string-typed arguments uncast; Fluid 5 (TYPO3 14) casts it.
-        $relation = $this->headingRelationRegistry->resolve((string)$this->arguments['ancestorId']);
+        $relation = $this->resolveAncestorRelation();
 
         if (null !== $relation?->childType) {
             $this->resolvedFromChildType = true;
@@ -117,6 +121,97 @@ class DescendantViewHelper extends AbstractHeadingViewHelper
         }
 
         return $relation?->type;
+    }
+
+    /**
+     * The relation this heading derives from. Each source yields what the
+     * ancestor's own heading registers, so the level does not depend on which
+     * one answers:
+     *
+     * 1. the heading registered under `ancestorId` in this render pass;
+     * 2. the record named by the record arguments — an uncached plugin on a
+     *    cached page renders alone, with nothing registered. Only its child
+     *    type is read here; its own type is the shared record step of
+     *    resolveHeadingType();
+     * 3. without an `ancestorId`, the content element being rendered.
+     *
+     * A named ancestor that does not resolve is not replaced by the content
+     * element: a wrong id or rendering order stays visible as the default tag.
+     */
+    private function resolveAncestorRelation(): ?HeadingRelation
+    {
+        $ancestorId = $this->ancestorId();
+        $relation = $ancestorId === '' ? null : $this->headingRelationRegistry->resolve($ancestorId);
+        if ($relation !== null) {
+            return $relation;
+        }
+        if ($this->hasRecordInformation()) {
+            return new HeadingRelation(type: null, childType: $this->resolveRecordChildType());
+        }
+
+        return $ancestorId === '' ? $this->contentElementRelation() : null;
+    }
+
+    /**
+     * The relation of the content element being rendered, read from the row
+     * TYPO3 already loaded for it: no ids to wire between templates, no
+     * rendering order and no query.
+     */
+    private function contentElementRelation(): ?HeadingRelation
+    {
+        $row = $this->contentElement()?->data;
+        if ($row === null) {
+            return null;
+        }
+
+        return new HeadingRelation(
+            // An element without a stored type renders its heading as the default tag.
+            type: HeadingType::tryFrom((string)$row[(string)$this->arguments['recordColumnName']]) ?? HeadingType::from($this->tagName),
+            childType: HeadingType::tryFrom((string)($row[(string)$this->arguments['childTypeColumnName']] ?? '')),
+        );
+    }
+
+    /**
+     * The content element being rendered, when its row has the heading-type
+     * column (`recordColumnName`) — a page template's row, for one, has not.
+     */
+    private function contentElement(): ?ContentObjectRenderer
+    {
+        $contentObject = $this->getRequest()?->getAttribute('currentContentObject');
+
+        return $contentObject instanceof ContentObjectRenderer
+            && array_key_exists((string)$this->arguments['recordColumnName'], $contentObject->data)
+            ? $contentObject
+            : null;
+    }
+
+    /**
+     * The record this heading derives from when it names no ancestor: the
+     * record arguments, else the content element being rendered. A translated
+     * element counts by its translation's uid, the one its own heading is
+     * annotated with.
+     *
+     * @return array{tableName: string, uid: int}|null
+     */
+    private function ancestorRecord(): ?array
+    {
+        if ($this->hasRecordInformation()) {
+            return ['tableName' => (string)$this->arguments['recordTableName'], 'uid' => (int)$this->arguments['recordUid']];
+        }
+        $contentObject = $this->contentElement();
+        $tableName = (string)$contentObject?->getCurrentTable();
+        $uid = (int)($contentObject?->data['_LOCALIZED_UID'] ?? $contentObject?->data['uid'] ?? 0);
+
+        return $tableName !== '' && $uid > 0 ? ['tableName' => $tableName, 'uid' => $uid] : null;
+    }
+
+    /**
+     * Cast: Fluid 4 (TYPO3 13) passes an integer value (e.g. {data.uid}) into
+     * string-typed arguments uncast; Fluid 5 (TYPO3 14) casts it.
+     */
+    private function ancestorId(): string
+    {
+        return (string)($this->arguments['ancestorId'] ?? '');
     }
 
     /**
@@ -137,16 +232,23 @@ class DescendantViewHelper extends AbstractHeadingViewHelper
     }
 
     /**
-     * Adds the ancestor-id (always) and this heading's own relation-id and
+     * Adds the ancestor reference and this heading's own relation-id and
      * child-type coordinates (when it is a container itself). Derived rows carry
      * nothing editable — the ancestor's container row owns the child-type select,
-     * and the ancestor-id drives the module's jump affordance.
+     * and the ancestor reference drives the module's jump affordance: the
+     * ancestor-id, or without one the ancestor's record, which the module pairs
+     * with that record's own heading.
      *
      * @return void
      */
     protected function addAnalysisDataAttributes(): void
     {
-        $this->tag->addAttribute('data-mindfula11y-ancestor-id', (string)$this->arguments['ancestorId']);
+        if ($this->ancestorId() !== '') {
+            $this->tag->addAttribute('data-mindfula11y-ancestor-id', $this->ancestorId());
+        } elseif (($ancestorRecord = $this->ancestorRecord()) !== null) {
+            $this->tag->addAttribute('data-mindfula11y-ancestor-table-name', $ancestorRecord['tableName']);
+            $this->tag->addAttribute('data-mindfula11y-ancestor-uid', (string)$ancestorRecord['uid']);
+        }
 
         if ($this->publishesRelation()) {
             $this->tag->addAttribute('data-mindfula11y-relation-id', (string)$this->arguments['relationId']);

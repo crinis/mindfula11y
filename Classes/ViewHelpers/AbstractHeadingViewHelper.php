@@ -181,16 +181,26 @@ abstract class AbstractHeadingViewHelper extends AbstractTagBasedViewHelper
             return HeadingType::tryFrom((string)$this->arguments['childType']);
         }
 
+        return $this->resolveRecordChildType();
+    }
+
+    /**
+     * The child heading type stored on the record named by the record arguments,
+     * or null ("automatic") without such a record or a usable column (see
+     * resolveChildTypeColumnName()).
+     */
+    protected function resolveRecordChildType(): ?HeadingType
+    {
         $childTypeColumnName = $this->resolveChildTypeColumnName();
-        if ($this->hasRecordInformation() && $childTypeColumnName !== null) {
-            return $this->resolveRecordHeadingType(
-                (int)$this->arguments['recordUid'],
-                (string)$this->arguments['recordTableName'],
-                $childTypeColumnName,
-            );
+        if (!$this->hasRecordInformation() || $childTypeColumnName === null) {
+            return null;
         }
 
-        return null;
+        return $this->resolveRecordHeadingType(
+            (int)$this->arguments['recordUid'],
+            (string)$this->arguments['recordTableName'],
+            $childTypeColumnName,
+        );
     }
 
     /**

@@ -89,6 +89,20 @@ const extractHeadingRecord = (element: HTMLElement, level: number): RecordRefere
     return { ...record, storedValue: tagType };
 };
 
+/** `table:uid` identity of a record named by an annotation pair, '' when incomplete. */
+const recordKey = (tableName = '', uid = ''): string => (tableName === '' || uid === '' ? '' : `${tableName}:${uid}`);
+
+/** The record an element's own heading type is stored on. */
+const ownRecordKey = (element: HTMLElement): string =>
+    recordKey(element.dataset.mindfula11yRecordTableName, element.dataset.mindfula11yRecordUid);
+
+/**
+ * The record a heading derives from when it names no ancestor id: the content
+ * element it is rendered in (see DescendantViewHelper).
+ */
+const ancestorRecordKey = (element: HTMLElement): string =>
+    recordKey(element.dataset.mindfula11yAncestorTableName, element.dataset.mindfula11yAncestorUid);
+
 const extractRelation = (element: HTMLElement): HeadingRelation | null => {
     const ancestorId = element.dataset.mindfula11yAncestorId ?? '';
     if (ancestorId !== '') {
@@ -112,10 +126,10 @@ const extractRelation = (element: HTMLElement): HeadingRelation | null => {
  * heading — axe `heading-order`; `skippedLevels` counts the gap for
  * placeholder rendering) and root headings deeper than H2 (minor per
  * heading — no axe equivalent).
- * Besides headings, the tree carries hidden container markers and rendered
- * demoted tags (`data-mindfula11y-demoted`, p/div): both attach to the current
- * heading context without opening a level or joining any heading check, so
- * every element wired to a heading ViewHelper keeps exactly one row.
+ * Besides headings, the tree carries rendered demoted tags
+ * (`data-mindfula11y-demoted`, p/div) and the hidden container markers
+ * headings derive from: both attach to the current heading context without
+ * opening a level or joining any heading check.
  * A skip is an increase of more than one against the nearest shallower
  * predecessor; root headings — including those before the first H1 — never
  * skip. That is axe-core's heading-order applied to the outline: axe compares
@@ -169,6 +183,25 @@ export const analyzeHeadings = (doc: Document, options: StructureAnalysisOptions
             : isExposed(element),
     );
     const headings = exposed.filter((element) => !element.matches(NON_HEADING_SELECTOR));
+    // The relation id each record's own heading publishes. It turns "derives
+    // from this record" into an ordinary relation, so everything downstream —
+    // the module included — knows one kind of link only. Unlike a relation
+    // id, a record is read without regard to rendering order.
+    const relationIdsByRecord = new Map<string, string>();
+    for (const element of exposed) {
+        const relationId = element.dataset.mindfula11yRelationId ?? '';
+        if (relationId !== '' && ownRecordKey(element) !== '') {
+            relationIdsByRecord.set(ownRecordKey(element), relationId);
+        }
+    }
+    const relationOf = (element: HTMLElement): HeadingRelation | null => {
+        const targetRelationId = relationIdsByRecord.get(ancestorRecordKey(element)) ?? '';
+        return extractRelation(element) ?? (targetRelationId === '' ? null : { kind: 'ancestor', targetRelationId });
+    };
+    // A hidden container matters only as the level its headings derive from:
+    // a template publishing a relation for every element (a shared header
+    // partial) would otherwise add a row for each element without a heading.
+    const derivedFromRelationIds = new Set(exposed.map((element) => relationOf(element)?.targetRelationId));
     const collector = createErrorCollector(viewport);
     const rootNodes: HeadingNode[] = [];
     const parentStack: HeadingNode[] = [];
@@ -230,6 +263,9 @@ export const analyzeHeadings = (doc: Document, options: StructureAnalysisOptions
         // hierarchy findings of their derived headings are attributed to them
         // below.
         if (element.matches(CONTAINER_SELECTOR)) {
+            if (!derivedFromRelationIds.has(element.dataset.mindfula11yRelationId ?? '')) {
+                return;
+            }
             const ownType = /^h([1-6])$/.exec(element.dataset.mindfula11yContainer ?? '');
             attachNonHeadingNode(
                 element,
@@ -244,7 +280,7 @@ export const analyzeHeadings = (doc: Document, options: StructureAnalysisOptions
         // a row so its type stays editable from the module, but — like
         // containers — it opens no level and joins no heading check.
         if (element.matches(DEMOTED_SELECTOR)) {
-            attachNonHeadingNode(element, 'demoted', 0, extractRelation(element));
+            attachNonHeadingNode(element, 'demoted', 0, relationOf(element));
             return;
         }
 
@@ -269,7 +305,7 @@ export const analyzeHeadings = (doc: Document, options: StructureAnalysisOptions
         }
         const parent = parentStack.at(-1) ?? null;
         const skippedLevels = parent === null ? 0 : Math.max(0, level - parent.level - 1);
-        const relation = extractRelation(element);
+        const relation = relationOf(element);
 
         // At most one hierarchy finding applies per heading — a root heading
         // (parent === null) forces skippedLevels to 0, so the two conditions

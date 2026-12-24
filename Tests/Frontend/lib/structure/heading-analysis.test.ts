@@ -536,18 +536,74 @@ describe('analyzeHeadings', () => {
         expect(analysis.errors).toEqual([]);
     });
 
+    it('omits a hidden container no heading derives from', () => {
+        // A shared header partial publishes a relation for every element. One
+        // that shows no heading and has no derived headings contributes
+        // nothing to the structure — a row for it would only be noise.
+        document.body.innerHTML = `
+            <h1>Page</h1>
+            <span hidden data-mindfula11y-container="h2" data-mindfula11y-relation-id="text-1"></span>
+            <span hidden data-mindfula11y-container="h2" data-mindfula11y-relation-id="acc"></span>
+            <h3 data-mindfula11y-ancestor-id="acc">Derived</h3>
+            <span hidden data-mindfula11y-container="h2" data-mindfula11y-relation-id="tabs"></span>
+            <h2 data-mindfula11y-sibling-id="tabs">Sibling</h2>`;
+
+        const analysis = analyzeHeadings(document, { isExposed: () => true });
+
+        const containers = flatten(analysis.nodes).filter((node) => node.kind === 'container');
+        expect(containers.map((node) => node.relationId)).toEqual(['acc', 'tabs']);
+    });
+
+    it('links a heading derived from its content element to that element by record', () => {
+        // A descendant that names no ancestor carries the record of the
+        // element it is rendered in. It pairs with that element's own heading
+        // or hidden marker, whatever relation id the template chose for it.
+        const recordOf = (uid: number): string =>
+            `data-mindfula11y-record-table-name="tt_content"
+             data-mindfula11y-record-column-name="tx_mindfula11y_headingtype"
+             data-mindfula11y-record-uid="${uid}"`;
+        const derivedFrom = (uid: number): string =>
+            `data-mindfula11y-ancestor-table-name="tt_content" data-mindfula11y-ancestor-uid="${uid}"`;
+        document.body.innerHTML = `
+            <h1>Page</h1>
+            <h2 data-mindfula11y-relation-id="visible" ${recordOf(5)}>Login</h2>
+            <h3 ${derivedFrom(5)}>Plugin title</h3>
+            <span hidden data-mindfula11y-container="h2" data-mindfula11y-relation-id="hidden" ${recordOf(6)}
+                data-mindfula11y-record-value="h2"></span>
+            <h3 ${derivedFrom(6)}>Form title</h3>
+            <h2 ${recordOf(7)}>Publishes no relation</h2>
+            <h3 ${derivedFrom(7)}>Unlinked</h3>
+            <h3 ${derivedFrom(99)}>Element without a heading on the page</h3>
+            <h3 ${derivedFrom(8)}>Before its element's heading</h3>
+            <h2 data-mindfula11y-relation-id="later" ${recordOf(8)}>Rendered later</h2>`;
+
+        const all = flatten(analyzeHeadings(document, { isExposed: () => true }).nodes);
+        const relationOf = (label: string): HeadingNode['relation'] | undefined =>
+            all.find((node) => node.label === label)?.relation;
+
+        expect(relationOf('Plugin title')).toEqual({ kind: 'ancestor', targetRelationId: 'visible' });
+        expect(relationOf('Form title')).toEqual({ kind: 'ancestor', targetRelationId: 'hidden' });
+        // Derived from by record alone, the hidden container keeps its row.
+        expect(all.filter((node) => node.kind === 'container').map((node) => node.relationId)).toEqual(['hidden']);
+        // Deriving from a record does not depend on the rendering order.
+        expect(relationOf("Before its element's heading")).toEqual({ kind: 'ancestor', targetRelationId: 'later' });
+        expect(relationOf('Unlinked')).toBeNull();
+        expect(relationOf('Element without a heading on the page')).toBeNull();
+    });
+
     it('excludes container markers whose parent is not exposed in the viewport', () => {
         document.body.innerHTML = `
             <h2>Top</h2>
             <div data-hidden-for-test>
                 <span hidden data-mindfula11y-container="h2" data-mindfula11y-relation-id="acc"></span>
-            </div>`;
+            </div>
+            <h3 data-mindfula11y-ancestor-id="acc">Derived</h3>`;
 
         const analysis = analyzeHeadings(document, {
             isExposed: (element: HTMLElement) => !element.hasAttribute('data-hidden-for-test'),
         });
 
-        expect(analysis.nodes[0]?.children).toEqual([]);
+        expect(flatten(analysis.nodes).some((node) => node.kind === 'container')).toBe(false);
     });
 
     it("reads a heading's own child-type coordinates", () => {
@@ -566,7 +622,8 @@ describe('analyzeHeadings', () => {
 
     it('treats a container with a non-heading own type as level 0', () => {
         document.body.innerHTML = `
-            <span hidden data-mindfula11y-container="p" data-mindfula11y-relation-id="acc"></span>`;
+            <span hidden data-mindfula11y-container="p" data-mindfula11y-relation-id="acc"></span>
+            <p data-mindfula11y-demoted="p" data-mindfula11y-ancestor-id="acc">Derived</p>`;
 
         const analysis = analyzeHeadings(document, { isExposed: () => true });
 
@@ -580,7 +637,8 @@ describe('analyzeHeadings', () => {
             <h1>Page</h1>
             <div role="presentation">
                 <span hidden data-mindfula11y-container="h2" data-mindfula11y-relation-id="acc"></span>
-            </div>`;
+            </div>
+            <h3 data-mindfula11y-ancestor-id="acc">Derived</h3>`;
 
         const analysis = analyzeHeadings(document, { isExposed: () => true });
 

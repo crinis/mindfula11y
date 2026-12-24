@@ -42,7 +42,9 @@ markup; the default `h2` is rendered instead.
 Relations exist only within one render pass: `ancestorId` and `siblingId` resolve against
 headings registered earlier in the same request. An uncached plugin (`USER_INT`) on a cached
 page runs without the cached content being rendered again, so a `heading.descendant` inside it
-cannot see the container's relation — pass an explicit `type` or the record arguments there.
+cannot see the container's relation. Leave out `ancestorId` there: the heading then derives
+from the content element it is rendered in (see
+[Descendant heading](#2-descendant-heading-mindfula11yheadingdescendant)).
 `relationId` values share one namespace across all tables, so a content element and a custom
 record with the same uid collide; when records of more than one table register relations on a
 page, prefix the ids with the table (`relationId="tx_myext_records-{record.uid}"`).
@@ -113,7 +115,28 @@ Static heading (no record context):
 
 ### 2) Descendant heading: `<mindfula11y:heading.descendant>`
 
-Use this when a heading's level derives from an ancestor heading rendered earlier.
+Use this when a heading's level derives from another heading.
+
+The simplest form names no ancestor. The heading then belongs to the content element it is
+rendered in, and takes its level from that element's stored heading type and child type:
+
+```html
+<mindfula11y:heading.descendant>
+    Heading inside the element, e.g. a plugin's title
+</mindfula11y:heading.descendant>
+```
+
+This needs no ids, no rendering order and no database query, and gives the same level whether
+or not the page comes from the cache — so it also works in uncached plugins such as a login or
+form plugin, whose templates never receive the content record. It matches the element's own
+heading as long as that heading renders the stored type.
+
+In the heading-structure module, such a heading links to the row of the element's own heading,
+where editors change the level. For that, the element's own heading needs the record arguments
+and a `relationId` — any value, the two are paired through the record.
+
+Name an ancestor when the level derives from a heading that is not the content element's own —
+another descendant, or a heading of a record rendered inside the element:
 
 ```html
 <mindfula11y:heading relationId="mainHeading" type="h2">
@@ -127,18 +150,22 @@ Use this when a heading's level derives from an ancestor heading rendered earlie
 
 Accepts all arguments of `<mindfula11y:heading>`, plus:
 
-| Argument     | Type   | Default  | Purpose                                                  |
-| ------------ | ------ | -------- | -------------------------------------------------------- |
-| `ancestorId` | string | required | `relationId` of the ancestor heading.                    |
-| `levels`     | int    | `1`      | How many levels below the ancestor this heading renders. |
+| Argument     | Type   | Default | Purpose                                                                  |
+| ------------ | ------ | ------- | ------------------------------------------------------------------------ |
+| `ancestorId` | string | —       | `relationId` of the ancestor heading. Empty: the content element being rendered. |
+| `levels`     | int    | `1`     | How many levels below the ancestor this heading renders.                 |
 
 **How the type is resolved:**
 
 1. `type`, if set. It is used as given, not incremented.
-2. Otherwise the ancestor's level plus `levels`. The ancestor must be rendered **before** this
-   heading.
-3. Otherwise the record's stored type plus `levels` (needs the record arguments).
-4. Otherwise `h2`.
+2. Otherwise from the heading registered as `ancestorId`: its level plus `levels`. It must be
+   rendered **before** this heading.
+3. Otherwise from the record named by the record arguments: its stored type plus `levels`.
+4. Otherwise, without an `ancestorId`, from the content element being rendered, when its record
+   has the heading-type column (`recordColumnName`).
+5. Otherwise `h2`. An `ancestorId` that does not resolve is not replaced by the content element.
+
+Every source applies the child-type rules below.
 
 Rules:
 
@@ -229,7 +256,11 @@ their children:
 
 In the heading-structure module, editors change the child type on the container's own row, and
 all its children shift together. For a container without a heading, the ViewHelper emits a hidden
-marker only on validated structure-analysis requests; normal frontend output is unchanged.
+marker only on validated structure-analysis requests; normal frontend output is unchanged. The
+module lists such a container only when a heading on the page derives from it — through
+`ancestorId` or `siblingId`, or as the content element it is rendered in — so a `relationId` set
+for every element in a shared header partial adds no rows for elements that merely show no
+heading.
 
 **Offering `div`:** the ViewHelpers and the `HeadingType` enum support `div`, but the default
 editor selectors leave it out on purpose. If your project needs it, add it in a project TCA
@@ -534,6 +565,7 @@ identifier, change the final segment to `structure-analysis-disable-cache` or
 | `PermissionService::getPageTreeIds()` | Inject `PageTreeIdResolver` and call its `getPageTreeIds()` method. |
 | Separate missing-alt listing and count calls | `AltTextFinderService::findAltlessFileReferencePage()` returns `items`, `total` and the actual `page`. Use its table filter for a table-specific listing. |
 | `AltTextGeneratorService::generate()` | Handle `null` on failure and read the text or decorative verdict from the returned `GeneratedAltText` on success. |
+| `OpenAIService::respond()` | Pass Chat Completions messages: an image is `['type' => 'image_url', 'image_url' => ['url' => …]]`, not a Responses API `input_image` item. |
 | Subclasses of extension controllers and services | Several classes, including `ScanAjaxController` and `AltTextFinderService`, are now final. Replace subclasses of those classes with callers that inject the service they need. |
 | Custom heading ViewHelpers | Subclasses of `AbstractHeadingViewHelper` must implement `addAnalysisDataAttributes()`. The base class handles rendering. Check overrides of former record and cache helpers against the new class. |
 
@@ -542,4 +574,3 @@ When the factory returns a demand, call `DemandSignatureService::serialize()` be
 passing it to the browser. The signature is bound to the acting user and expires after
 15 minutes. An editor with an expired request must save any work and reload to obtain a
 fresh demand.
-| `OpenAIService::respond()` | Pass Chat Completions messages: an image is `['type' => 'image_url', 'image_url' => ['url' => …]]`, not a Responses API `input_image` item. |

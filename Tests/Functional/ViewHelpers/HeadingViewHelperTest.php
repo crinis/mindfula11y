@@ -22,8 +22,11 @@ use MindfulMarkup\MindfulA11y\ViewHelpers\HeadingViewHelper;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Http\Message\ServerRequestInterface;
+use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Http\ServerRequest;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Fluid\Core\Rendering\RenderingContextFactory;
+use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 use TYPO3Fluid\Fluid\View\TemplateView;
 
@@ -303,6 +306,172 @@ final class HeadingViewHelperTest extends FunctionalTestCase
         );
 
         self::assertStringContainsString('<h2>Child</h2>', $output);
+    }
+
+    /**
+     * A request as TYPO3 hands it to Fluid while rendering a content element:
+     * the element travels as the `currentContentObject` attribute — also inside
+     * an uncached plugin on a cached page, where nothing else was rendered.
+     */
+    private function requestRenderingContentElement(int $uid, string $table = 'tt_content'): ServerRequestInterface
+    {
+        $row = BackendUtility::getRecord($table, $uid);
+        self::assertIsArray($row);
+        $request = new ServerRequest('https://frontend.example/');
+        $contentObject = GeneralUtility::makeInstance(ContentObjectRenderer::class);
+        $contentObject->setRequest($request);
+        $contentObject->start($row, $table);
+
+        return $request->withAttribute('currentContentObject', $contentObject);
+    }
+
+    /**
+     * @return array<string, array{int, string, string}>
+     */
+    public static function contentElementAncestorProvider(): array
+    {
+        return [
+            'configured child type, verbatim' => [800, '', '<h4>Child</h4>'],
+            'automatic: one level below the element' => [801, '', '<h4>Child</h4>'],
+            'deeper levels continue from the child type' => [800, ' levels="2"', '<h5>Child</h5>'],
+            // The element's own heading renders the default h2 then.
+            'no stored type: below the default h2' => [803, '', '<h3>Child</h3>'],
+            'an empty ancestorId counts as none' => [802, ' ancestorId=""', '<h5>Child</h5>'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('contentElementAncestorProvider')]
+    public function descendantWithoutAncestorDerivesFromTheContentElementBeingRendered(int $uid, string $arguments, string $expected): void
+    {
+        // What the element's own heading would have registered, read from the
+        // row TYPO3 already loaded: no ids to wire, no rendering order, and the
+        // same level whether or not the page came from the cache.
+        $output = $this->render(
+            '<mindfula11y:heading.descendant' . $arguments . '>Child</mindfula11y:heading.descendant>',
+            $this->requestRenderingContentElement($uid),
+        );
+
+        self::assertSame($expected, $output);
+    }
+
+    #[Test]
+    public function descendantWithoutAncestorKeepsTheDefaultTagOutsideAHeadingBearingRecord(): void
+    {
+        $markup = '<mindfula11y:heading.descendant>Child</mindfula11y:heading.descendant>';
+
+        // The record's table does not define the heading-type column asked for.
+        self::assertSame('<h2>Child</h2>', $this->render($markup, $this->requestRenderingContentElement(900, 'tx_a11ytest_content')));
+        self::assertSame('<h2>Child</h2>', $this->render($markup));
+    }
+
+    #[Test]
+    public function descendantWithoutAncestorReadsACustomTablesOwnHeadingColumn(): void
+    {
+        $output = $this->render(
+            '<mindfula11y:heading.descendant recordColumnName="headingtype">Child</mindfula11y:heading.descendant>',
+            $this->requestRenderingContentElement(900, 'tx_a11ytest_content'),
+        );
+
+        self::assertSame('<h4>Child</h4>', $output);
+    }
+
+    #[Test]
+    public function recordArgumentsWinOverTheContentElementBeingRendered(): void
+    {
+        $output = $this->render(
+            '<mindfula11y:heading.descendant recordUid="802">Child</mindfula11y:heading.descendant>',
+            $this->requestRenderingContentElement(800),
+        );
+
+        self::assertSame('<h5>Child</h5>', $output);
+    }
+
+    #[Test]
+    public function namedAncestorIsNotReplacedByTheContentElementBeingRendered(): void
+    {
+        // An ancestorId that does not resolve is a template mistake (wrong id
+        // or rendering order); it must stay visible as the default tag.
+        $output = $this->render(
+            '<mindfula11y:heading.descendant ancestorId="never-registered">Child</mindfula11y:heading.descendant>',
+            $this->requestRenderingContentElement(800),
+        );
+
+        self::assertSame('<h2>Child</h2>', $output);
+    }
+
+    #[Test]
+    public function recordFallbackUsesTheRecordsChildTypeLikeARegisteredRelation(): void
+    {
+        // The registry is empty for an uncached plugin on a cached page; the
+        // record arguments must then give the level the relation gave when the
+        // whole page rendered, child type included.
+        $output = $this->render(
+            '<mindfula11y:heading.descendant ancestorId="not-rendered-in-this-pass" recordUid="800">Child</mindfula11y:heading.descendant>',
+        );
+
+        self::assertSame('<h4>Child</h4>', $output);
+    }
+
+    private function analysisRequestRenderingContentElement(int $uid, string $table = 'tt_content', array $rowOverrides = []): ServerRequestInterface
+    {
+        $request = $this->requestRenderingContentElement($uid, $table);
+        $contentObject = $request->getAttribute('currentContentObject');
+        $contentObject->data = array_replace($contentObject->data, $rowOverrides);
+
+        return $request->withAttribute(
+            StructureAnalysisTicket::REQUEST_ATTRIBUTE,
+            $this->structureAnalysisRequest()->getAttribute(StructureAnalysisTicket::REQUEST_ATTRIBUTE),
+        );
+    }
+
+    #[Test]
+    public function descendantOfTheContentElementNamesThatElementAsItsAncestorForAnalysis(): void
+    {
+        // No relation id is known here; the module pairs the row with the
+        // element's own heading through the record instead.
+        $markup = '<mindfula11y:heading.descendant>Child</mindfula11y:heading.descendant>';
+
+        self::assertSame(
+            '<h4 data-mindfula11y-ancestor-table-name="tt_content" data-mindfula11y-ancestor-uid="800">Child</h4>',
+            $this->render($markup, $this->analysisRequestRenderingContentElement(800)),
+        );
+        // A translated element's heading is annotated with the translation's uid.
+        self::assertStringContainsString(
+            'data-mindfula11y-ancestor-uid="801"',
+            $this->render($markup, $this->analysisRequestRenderingContentElement(800, 'tt_content', ['_LOCALIZED_UID' => 801])),
+        );
+        self::assertSame(
+            '<h2>Child</h2>',
+            $this->render($markup, $this->analysisRequestRenderingContentElement(900, 'tx_a11ytest_content')),
+            'a record without the heading-type column is no ancestor',
+        );
+    }
+
+    #[Test]
+    public function descendantOfANamedRecordNamesThatRecordAsItsAncestorForAnalysis(): void
+    {
+        $output = $this->render(
+            '<mindfula11y:heading.descendant recordUid="802">Child</mindfula11y:heading.descendant>',
+            $this->analysisRequestRenderingContentElement(800),
+        );
+
+        self::assertSame(
+            '<h5 data-mindfula11y-ancestor-table-name="tt_content" data-mindfula11y-ancestor-uid="802">Child</h5>',
+            $output,
+        );
+    }
+
+    #[Test]
+    public function descendantOfANamedAncestorEmitsNoAncestorRecordForAnalysis(): void
+    {
+        $output = $this->render(
+            '<mindfula11y:heading type="h2" relationId="a">Parent</mindfula11y:heading>'
+            . '<mindfula11y:heading.descendant ancestorId="a" recordUid="802">Child</mindfula11y:heading.descendant>',
+            $this->analysisRequestRenderingContentElement(800),
+        );
+
+        self::assertStringContainsString('<h3 data-mindfula11y-ancestor-id="a">Child</h3>', $output);
     }
 
     #[Test]

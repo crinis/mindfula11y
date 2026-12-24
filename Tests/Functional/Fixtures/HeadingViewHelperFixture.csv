@@ -2,6 +2,8 @@
 ,"uid","pid","header","tx_mindfula11y_headingtype","tx_mindfula11y_childheadingtype"
 ,800,0,"Container with child type","h2","h4"
 ,801,0,"Container without child type","h3",""
+,802,0,"Deeper container","h4",""
+,803,0,"Container without a stored type","",""
 "tx_a11ytest_content"
 ,"uid","pid","headingtype"
 ,900,0,"h3"

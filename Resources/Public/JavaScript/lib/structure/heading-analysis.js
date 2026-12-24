@@ -27,6 +27,9 @@ const extractHeadingRecord = (element, level) => {
   }
   return { ...record, storedValue: tagType };
 };
+const recordKey = (tableName = "", uid = "") => tableName === "" || uid === "" ? "" : `${tableName}:${uid}`;
+const ownRecordKey = (element) => recordKey(element.dataset.mindfula11yRecordTableName, element.dataset.mindfula11yRecordUid);
+const ancestorRecordKey = (element) => recordKey(element.dataset.mindfula11yAncestorTableName, element.dataset.mindfula11yAncestorUid);
 const extractRelation = (element) => {
   const ancestorId = element.dataset.mindfula11yAncestorId ?? "";
   if (ancestorId !== "") {
@@ -64,6 +67,18 @@ const analyzeHeadings = (doc, options = {}) => {
     (element) => element.matches(CONTAINER_SELECTOR) ? element.parentElement === null || rawExposure(element.parentElement) : isExposed(element)
   );
   const headings = exposed.filter((element) => !element.matches(NON_HEADING_SELECTOR));
+  const relationIdsByRecord = /* @__PURE__ */ new Map();
+  for (const element of exposed) {
+    const relationId = element.dataset.mindfula11yRelationId ?? "";
+    if (relationId !== "" && ownRecordKey(element) !== "") {
+      relationIdsByRecord.set(ownRecordKey(element), relationId);
+    }
+  }
+  const relationOf = (element) => {
+    const targetRelationId = relationIdsByRecord.get(ancestorRecordKey(element)) ?? "";
+    return extractRelation(element) ?? (targetRelationId === "" ? null : { kind: "ancestor", targetRelationId });
+  };
+  const derivedFromRelationIds = new Set(exposed.map((element) => relationOf(element)?.targetRelationId));
   const collector = createErrorCollector(viewport);
   const rootNodes = [];
   const parentStack = [];
@@ -99,6 +114,9 @@ const analyzeHeadings = (doc, options = {}) => {
   };
   exposed.forEach((element) => {
     if (element.matches(CONTAINER_SELECTOR)) {
+      if (!derivedFromRelationIds.has(element.dataset.mindfula11yRelationId ?? "")) {
+        return;
+      }
       const ownType = /^h([1-6])$/.exec(element.dataset.mindfula11yContainer ?? "");
       attachNonHeadingNode(
         element,
@@ -109,7 +127,7 @@ const analyzeHeadings = (doc, options = {}) => {
       return;
     }
     if (element.matches(DEMOTED_SELECTOR)) {
-      attachNonHeadingNode(element, "demoted", 0, extractRelation(element));
+      attachNonHeadingNode(element, "demoted", 0, relationOf(element));
       return;
     }
     const level = levelOf(element);
@@ -122,7 +140,7 @@ const analyzeHeadings = (doc, options = {}) => {
     }
     const parent = parentStack.at(-1) ?? null;
     const skippedLevels = parent === null ? 0 : Math.max(0, level - parent.level - 1);
-    const relation = extractRelation(element);
+    const relation = relationOf(element);
     let hierarchyFinding = null;
     if (skippedLevels > 0) {
       hierarchyFinding = { key: HEADING_ERROR_KEYS.skippedLevel, severity: "moderate" };
