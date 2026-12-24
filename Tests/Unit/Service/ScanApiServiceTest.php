@@ -51,6 +51,21 @@ final class ScanApiServiceTest extends TestCase
     }
 
     #[Test]
+    public function settingsStoredAsNullReadAsUnconfiguredInsteadOfThrowing(): void
+    {
+        // additional.php may assign null from an unset environment variable.
+        $extensionConfiguration = $this->createMock(ExtensionConfiguration::class);
+        $extensionConfiguration->method('get')->willReturn(['scannerApiUrl' => null, 'scannerApiToken' => null]);
+        $service = new ScanApiService(
+            new ExtensionSettings($extensionConfiguration),
+            $this->createMock(RequestFactory::class),
+            $this->createMock(LoggerInterface::class),
+        );
+
+        self::assertFalse($service->isConfigured());
+    }
+
+    #[Test]
     public function unencodableRequestBodyFailsCleanlyWithoutSendingARequest(): void
     {
         $extensionConfiguration = $this->createMock(ExtensionConfiguration::class);

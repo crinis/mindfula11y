@@ -42,6 +42,18 @@ final class ExtensionSettingsTest extends TestCase
     }
 
     #[Test]
+    public function storedNullIsAValueAndDoesNotReadAsTheDefault(): void
+    {
+        // additional.php may assign null from an unset environment variable.
+        // That is "deliberately empty", not "never configured": a default
+        // must not silently take its place.
+        $extensionConfiguration = $this->createMock(ExtensionConfiguration::class);
+        $extensionConfiguration->method('get')->willReturn(['openAIApiUrl' => null]);
+
+        self::assertNull((new ExtensionSettings($extensionConfiguration))->get('openAIApiUrl', 'https://api.openai.com/v1'));
+    }
+
+    #[Test]
     public function unsyncedConfigurationReadsAsDefaultsInsteadOfThrowing(): void
     {
         // Unsynced/legacy deployments have no extension configuration at all;

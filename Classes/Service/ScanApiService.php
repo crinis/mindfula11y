@@ -80,7 +80,7 @@ final readonly class ScanApiService
      */
     private function getApiUrl(): string
     {
-        return rtrim($this->extensionSettings->get('scannerApiUrl', ''), '/');
+        return rtrim((string)$this->extensionSettings->get('scannerApiUrl', ''), '/');
     }
 
     /**
@@ -98,7 +98,7 @@ final readonly class ScanApiService
      */
     private function getApiToken(): string
     {
-        return $this->extensionSettings->get('scannerApiToken', '');
+        return (string)$this->extensionSettings->get('scannerApiToken', '');
     }
 
     /**

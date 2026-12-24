@@ -138,13 +138,22 @@ final class OpenAIServiceTest extends TestCase
         self::assertSame($expectedUrl, $request['url']);
     }
 
+    /**
+     * @return array<string, array{string|null}>
+     */
+    public static function blankApiUrlProvider(): array
+    {
+        return ['blank' => ['  '], 'null' => [null]];
+    }
+
     #[Test]
-    public function blankApiUrlDisablesGenerationInsteadOfFallingBackToOpenAI(): void
+    #[DataProvider('blankApiUrlProvider')]
+    public function blankApiUrlDisablesGenerationInsteadOfFallingBackToOpenAI(?string $apiUrl): void
     {
         // A URL emptied by a deployment (an unset environment variable feeding
         // additional.php) means "another service, not reachable here" — images
         // and that service's key must not go to OpenAI instead.
-        $configuration = ['openAIApiKey' => 'key', 'openAIApiUrl' => '  '];
+        $configuration = ['openAIApiKey' => 'key', 'openAIApiUrl' => $apiUrl];
 
         self::assertFalse($this->openAIService(
             $this->createMock(RequestFactory::class),
@@ -152,6 +161,15 @@ final class OpenAIServiceTest extends TestCase
             $configuration,
         )->isEnabledAndConfigured());
         self::assertStringNotContainsString('api.openai.com', $this->captureRequest($configuration)['url']);
+    }
+
+    #[Test]
+    public function redirectsAreNotFollowed(): void
+    {
+        // A 307/308 makes the HTTP client resend the request body, image
+        // included, to whatever host the answer names. The image goes to the
+        // configured URL and nowhere else.
+        self::assertFalse($this->captureRequest(['openAIApiKey' => 'key'])['options']['allow_redirects'] ?? null);
     }
 
     #[Test]
@@ -199,6 +217,20 @@ final class OpenAIServiceTest extends TestCase
     }
 
     #[Test]
+    public function unfollowedRedirectIsLoggedWithItsStatus(): void
+    {
+        // A redirect ends here (see redirectsAreNotFollowed()); the status is
+        // what tells it apart from a service answering in another format.
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('warning')->with(
+            self::anything(),
+            self::callback(static fn(array $context): bool => ($context['status'] ?? null) === 307),
+        );
+
+        self::assertNull($this->openAIService($this->requestFactoryAnswering('', 307), $logger)->respond('instructions', []));
+    }
+
+    #[Test]
     public function blankAnswerReturnsNull(): void
     {
         $service = $this->openAIService(
@@ -209,12 +241,13 @@ final class OpenAIServiceTest extends TestCase
         self::assertNull($service->respond('instructions', []));
     }
 
-    private function requestFactoryAnswering(mixed $answer): RequestFactory
+    private function requestFactoryAnswering(mixed $answer, int $status = 200): RequestFactory
     {
         $stream = $this->createMock(\Psr\Http\Message\StreamInterface::class);
         $stream->method('getContents')->willReturn(is_string($answer) ? $answer : json_encode($answer, JSON_THROW_ON_ERROR));
         $response = $this->createMock(\Psr\Http\Message\ResponseInterface::class);
         $response->method('getBody')->willReturn($stream);
+        $response->method('getStatusCode')->willReturn($status);
         $requestFactory = $this->createMock(RequestFactory::class);
         $requestFactory->method('request')->willReturn($response);
 
@@ -222,7 +255,7 @@ final class OpenAIServiceTest extends TestCase
     }
 
     /**
-     * @param array<string, string> $configuration
+     * @param array<string, string|null> $configuration
      * @param list<array<string, mixed>> $messages
      * @return array{url: string, options: array<string, mixed>}
      */

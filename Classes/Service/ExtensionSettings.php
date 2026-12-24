@@ -48,13 +48,19 @@ final readonly class ExtensionSettings
     ) {}
 
     /**
-     * The stored value of $key, or $default when it is not set (or the
+     * The stored value of $key, or $default when the key is missing (or the
      * configuration is missing entirely). Values are returned as stored —
      * extension configuration keeps scalars as strings — so callers cast.
+     *
+     * A stored null is a value, not a missing key: additional.php may assign
+     * it from an unset environment variable, and a default taking its place
+     * would e.g. send images to OpenAI when another service's URL is unset.
      */
     public function get(string $key, mixed $default = null): mixed
     {
-        return $this->all()[$key] ?? $default;
+        $settings = $this->all();
+
+        return array_key_exists($key, $settings) ? $settings[$key] : $default;
     }
 
     /**

@@ -149,7 +149,8 @@ services and gateways offering the same API work the same way.
   schedule, so check the provider's model list when generation starts failing. The model must
   answer with plain text; one that answers in content parts is not supported.
 - **URL:** an empty `openAIApiUrl` disables generation instead of falling back to OpenAI, so an
-  unset environment variable never sends images to a service you did not choose. Use `https://`
+  unset environment variable never sends images to a service you did not choose. Redirects are
+  not followed either: enter the final URL, the one the service answers at. Use `https://`
   for every service outside your own network: over `http://` the key and the image travel
   unencrypted.
 - **Key:** sent as `Authorization: Bearer <openAIApiKey>`. An empty key disables generation, so

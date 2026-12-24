@@ -86,6 +86,10 @@ final readonly class OpenAIService
                 ], JSON_THROW_ON_ERROR),
                 'timeout' => self::REQUEST_TIMEOUT,
                 'connect_timeout' => self::CONNECT_TIMEOUT,
+                // A 307/308 would resend the body, image included, to
+                // whatever host the answer names. The image goes to the
+                // configured URL and nowhere else.
+                'allow_redirects' => false,
             ];
             /** @var ResponseInterface $response */
             $response = $this->requestFactory->request($this->getApiUrl() . '/chat/completions', 'POST', $options);
@@ -102,10 +106,12 @@ final readonly class OpenAIService
 
         $content = json_decode($responseBody, true)['choices'][0]['message']['content'] ?? null;
         if (!is_string($content)) {
-            // An error object, another API's answer or an HTML page from a
-            // wrong API URL: equally a call that produced nothing.
+            // An error object, another API's answer, an HTML page from a
+            // wrong API URL or a redirect, which is not followed: equally a
+            // call that produced nothing.
             $this->logger->warning('Alternative text generation answered without text', [
                 'model' => $model,
+                'status' => $response->getStatusCode(),
                 'type' => get_debug_type($content),
             ]);
             return null;
@@ -118,8 +124,9 @@ final readonly class OpenAIService
      * Base URL of the Chat Completions API, without the endpoint path.
      *
      * OpenAI only where the setting is missing (an installation configured
-     * before it existed). A blank value stays blank and disables generation:
-     * it must not redirect images meant for another service to OpenAI.
+     * before it existed). A blank or null value stays blank and disables
+     * generation: it must not redirect images meant for another service to
+     * OpenAI.
      */
     private function getApiUrl(): string
     {
@@ -140,7 +147,7 @@ final readonly class OpenAIService
      */
     public function getChatImageDetail(): string
     {
-        return $this->extensionSettings->get('openAIChatImageDetail', 'auto');
+        return (string)$this->extensionSettings->get('openAIChatImageDetail', 'auto');
     }
 
     private function getApiKey(): string
