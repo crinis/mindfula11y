@@ -216,7 +216,7 @@ describe('ScanIssueCount', () => {
         expect(loadScanMock).toHaveBeenCalledTimes(3);
         expect(view.renderRoot.querySelector('typo3-backend-spinner')).not.toBeNull();
         expect(view.renderRoot.textContent).not.toContain('mindfula11y.scan.status.notRefreshed');
-        expect(announce.mock.calls.some(([text]) => text.includes('mindfula11y.scan.error.loading'))).toBe(false);
+        expect(announce.mock.calls.some(([text]) => text.includes('mindfula11y.scan.error.getFailed'))).toBe(false);
     });
 
     it('shows a failed first load at once, even while the controller retries it', async () => {
@@ -233,7 +233,8 @@ describe('ScanIssueCount', () => {
         expect(loadScanMock).toHaveBeenCalledTimes(1);
         const row = view.renderRoot.querySelector('mindfula11y-notice');
         expect(row?.getAttribute('state')).toBe('danger');
-        expect(row?.textContent).toContain('mindfula11y.scan.error.loading');
+        // A status request that failed — not "The last external scan failed.".
+        expect(row?.textContent).toContain('mindfula11y.scan.error.getFailed');
         expect(view.renderRoot.querySelector('button[data-action="retry"]')).not.toBeNull();
     });
 

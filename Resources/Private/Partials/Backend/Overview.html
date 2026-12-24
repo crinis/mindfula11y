@@ -1,6 +1,7 @@
 <html xmlns:f="http://typo3.org/ns/TYPO3/CMS/Fluid/ViewHelpers" data-namespace-typo3-fluid="true">
 <f:if
     condition="{hasMissingAltTextAccess} && {fileReferenceCount} > 0 || ({previewUrl} && ({hasHeadingStructureAccess} || {hasLandmarkStructureAccess})) || ({hasScanAccess} && ({scanId} || {createScanDemand}))">
+    <f:then>
     <section class="callout callout-notice">
         <div class="callout-content">
             <div class="callout-title">
@@ -50,5 +51,28 @@
             </div>
         </div>
     </section>
+    </f:then>
+    <f:else>
+        <!--
+            With nothing to show the card is absent — except where the caller has nothing
+            else on the page (the module's Overview) and asks for the reason instead.
+        -->
+        <f:if condition="{explainEmpty}">
+            <section class="callout callout-info">
+                <div class="callout-content">
+                    <div class="callout-title">
+                        <h{headingLevel}>
+                            <f:translate
+                                key="LLL:EXT:mindfula11y/Resources/Private/Language/Modules/Accessibility.xlf:overview.nothingToCheck" />
+                        </h{headingLevel}>
+                    </div>
+                    <div class="callout-body">
+                        <f:translate
+                            key="LLL:EXT:mindfula11y/Resources/Private/Language/Modules/Accessibility.xlf:overview.nothingToCheck.description" />
+                    </div>
+                </div>
+            </section>
+        </f:if>
+    </f:else>
 </f:if>
 </html>

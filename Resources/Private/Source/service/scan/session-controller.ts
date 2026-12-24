@@ -127,6 +127,15 @@ export class ScanSessionController implements ReactiveController {
     }
 
     /**
+     * Whether a scan is known to be under way: by its last status read, or —
+     * until the first status of a scan this session created is in — by the
+     * answer to that create. A failed load does not change it.
+     */
+    get scanInProgress(): boolean {
+        return this.lastStatus !== '' && isScanInProgress(this.lastStatus);
+    }
+
+    /**
      * Whether the session gave up after a failed load: no retry follows — it
      * failed {@link MAX_CONSECUTIVE_FAILURES} times in a row, retrying cannot
      * help, or nothing was in progress to poll — so only {@link reload} loads

@@ -933,10 +933,10 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
     public static function listedAllLanguagesReferenceProvider(): array
     {
         return [
-            'all-languages parent in the French list' => [-1, 1, 'fr'],
-            'all-languages parent in the default-language list' => [-1, 0, 'en'],
-            'default-language parent in the default-language list' => [0, 0, 'en'],
-            'French parent in the French list' => [1, 1, 'fr'],
+            'all-languages parent in the French list' => [-1, 1, 'fr-FR'],
+            'all-languages parent in the default-language list' => [-1, 0, 'en-US'],
+            'default-language parent in the default-language list' => [0, 0, 'en-US'],
+            'French parent in the French list' => [1, 1, 'fr-FR'],
         ];
     }
 
@@ -998,7 +998,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
 
         $this->assertOpenAiFailure($this->generate($payload));
         self::assertCount(1, $instructions, 'redemption reached the OpenAI request');
-        self::assertStringContainsString('ISO language code: ' . $expectedLanguageCode . '.', $instructions[0]);
+        self::assertStringContainsString('language tag: ' . $expectedLanguageCode . '.', $instructions[0]);
     }
 
     // ---------------------------------------------------------------
@@ -1169,11 +1169,10 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
     }
 
     /**
-     * Creating a scan stores its id on the scanned page through DataHandler
-     * (ScanCreationService::storeScanId()), which also writes tstamp and
-     * l10n_diffsource — a scan auto-created in another tab is enough. Nobody
-     * edited the page, so its Generate buttons must survive; an edit of the
-     * page or of its media still invalidates them.
+     * Creating a scan stores its id on the scanned page
+     * (ScanCreationService::storeScanId()) — a scan auto-created in another
+     * tab is enough. Nobody edited the page, so its Generate buttons must
+     * survive; an edit of the page or of its media still invalidates them.
      */
     #[DataProvider('pageMediaProvider')]
     public function testPageMediaDemandSurvivesTheScanBookkeepingWrite(int $pageUid, int $languageUid): void

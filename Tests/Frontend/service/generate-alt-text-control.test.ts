@@ -78,6 +78,7 @@ describe('GenerateAltTextControl', () => {
         notificationErrorMock.mockReset();
         notificationInfoMock.mockReset();
         notificationSuccessMock.mockReset();
+        Reflect.set(globalThis, 'TYPO3', { lang: {} });
     });
 
     afterEach(() => {
@@ -97,6 +98,28 @@ describe('GenerateAltTextControl', () => {
         expect(input.value).toBe('A red bicycle');
         expect(control.innerHTML).toBe('<span class="icon">icon</span>');
         expect(control.hasAttribute('aria-busy')).toBe(false);
+    });
+
+    it('registers the labels it was instantiated with', () => {
+        // An image reference expanded through AJAX brings the control but
+        // none of the labels PHP registered for the initial page.
+        Reflect.set(globalThis, 'TYPO3', { lang: { existing: 'Kept' } });
+        mountField('<span>icon</span>');
+
+        new GenerateAltTextControl('#generate', demand, { 'mindfula11y.altText.generate.success': 'Generated' });
+
+        expect(TYPO3.lang).toEqual({ existing: 'Kept', 'mindfula11y.altText.generate.success': 'Generated' });
+    });
+
+    it('registers its labels in a document that has no label store yet', () => {
+        // Without the store the control would fail in its constructor and
+        // the button would do nothing at all.
+        Reflect.set(globalThis, 'TYPO3', {});
+        mountField('<span>icon</span>');
+
+        new GenerateAltTextControl('#generate', demand, { 'mindfula11y.altText.generate.success': 'Generated' });
+
+        expect(TYPO3.lang).toEqual({ 'mindfula11y.altText.generate.success': 'Generated' });
     });
 
     it('leaves the field alone and explains a decorative verdict', async () => {

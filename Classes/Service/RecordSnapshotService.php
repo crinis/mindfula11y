@@ -82,10 +82,11 @@ final class RecordSnapshotService
      *    button for a `pages.media` image would fail right after the editor
      *    looked at the page's structure.
      *  - the scan bookkeeping (`tx_mindfula11y_scanid`,
-     *    `tx_mindfula11y_scanupdated`) together with `tstamp` and
-     *    `l10n_diffsource`: creating a scan — also one auto-created in another
-     *    tab — stores its id through DataHandler
-     *    (ScanCreationService::storeScanId()), which writes all four.
+     *    `tx_mindfula11y_scanupdated`): creating a scan — also one
+     *    auto-created in another tab — stores its id on the page
+     *    (ScanCreationService::storeScanId()).
+     *  - `tstamp` and `l10n_diffsource`: DataHandler's own bookkeeping of a
+     *    save, which says nothing a pinned column does not say already.
      *
      * Leaving these out loses no edit. DataHandler writes `tstamp` only
      * alongside another changed column (it unsets unchanged values first, on

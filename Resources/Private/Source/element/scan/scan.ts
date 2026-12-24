@@ -23,7 +23,7 @@ import { html, LitElement, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { LiveAnnouncer } from '../../lib/live-announcer.js';
 import type { CreateScanDemand, ScanResult } from '../../lib/scan/types.js';
-import { isScanInProgress, ScanStatus, scanModeFor } from '../../lib/scan/types.js';
+import { ScanStatus, scanModeFor } from '../../lib/scan/types.js';
 import { renderImpactCountBadge, worstSeverity } from '../../lib/status-render.js';
 import { type TabDescriptor, TabsController } from '../../lib/tabs.js';
 import { dispatch } from '../../lib/types.js';
@@ -146,17 +146,16 @@ export class Scan extends LitElement {
     }
 
     private isScanRunning(): boolean {
-        return this.controller.result !== null && isScanInProgress(this.controller.result.status);
+        return this.controller.scanInProgress;
     }
 
     /**
-     * Whether a trigger must not create a scan: an action is under way, the
-     * scan runs, or the session still loads — right after a create (before
-     * its first load answers), during the initial load of a stored scan and
-     * during an auto-create, `isScanRunning()` cannot know yet that a scan
-     * is under way. A second create would orphan the first, which keeps
-     * running (and, with the AI review, is billed). The trigger's
-     * `aria-disabled` in scan-panel mirrors this.
+     * Whether a trigger must not create a scan: an action is under way, a
+     * scan runs, or the session still loads — during the initial load of a
+     * stored scan and during an auto-create nothing is known yet about a
+     * scan under way. A second create would orphan the first, which keeps
+     * running (and, with the AI review, is billed). The panel renders the
+     * trigger's `aria-disabled` from the same value.
      */
     private isTriggerBlocked(): boolean {
         return this.actionBusy || this.isScanRunning() || this.controller.state === 'loading';
@@ -218,12 +217,13 @@ export class Scan extends LitElement {
             result: this.tabResult(tab),
             demand: this.tabDemand(tab),
             running: this.isScanRunning(),
+            triggerBlocked: this.isTriggerBlocked(),
             scanId: this.effectiveScanId(),
             controllerState: this.controller.state,
             urlList: this.urlList ?? [],
             actionBusy: this.actionBusy,
             actionError: this.actionError,
-            loadErrorDescription: this.loadErrorDescription(),
+            loadError: errorView(this.controller.error, 'mindfula11y.scan.error.getFailed'),
             aiAuditAvailable: this.aiAuditAvailableFor(tab),
             aiAuditChecked: this.isAiAuditChecked(),
             reportBaseUrl: this.reportBaseUrl,
@@ -244,10 +244,6 @@ export class Scan extends LitElement {
             void this.controller.reload();
         },
     };
-
-    private loadErrorDescription(): string {
-        return errorView(this.controller.error, 'mindfula11y.scan.error.getFailed').description;
-    }
 
     private async handleTrigger(tab: ScanTab): Promise<void> {
         const demand = this.tabDemand(tab);
@@ -283,7 +279,7 @@ export class Scan extends LitElement {
         } catch (error) {
             // 409 = the scan already reached a terminal state; the controller's
             // reflecting reload shows the final result, so it is not an error to
-            // surface (renderBody would pin an actionError over the results).
+            // surface.
             if (!(error instanceof RequestError && error.status === 409)) {
                 this.actionError = errorView(error, 'mindfula11y.scan.error.cancelFailed');
             }

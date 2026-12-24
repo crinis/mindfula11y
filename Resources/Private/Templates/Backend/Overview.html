@@ -9,8 +9,9 @@
 
   <f:section name="Content">
     <!-- The module is the structure widget's own page: nothing sits below it
-         that a collapsed tree would keep above the fold. -->
-    <f:alias map="{headingLevel: 1, collapsibleStructure: 0}">
+         that a collapsed tree would keep above the fold — and with nothing to
+         check, nothing else would be on the page at all. -->
+    <f:alias map="{headingLevel: 1, collapsibleStructure: 0, explainEmpty: 1}">
       <f:render partial="Backend/Overview" arguments="{_all}" />
     </f:alias>
   </f:section>

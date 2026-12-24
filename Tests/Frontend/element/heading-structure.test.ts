@@ -85,6 +85,18 @@ describe('HeadingStructure', () => {
         expect(view.renderRoot.querySelector('.view > [data-scope="page"]')).toBeNull();
     });
 
+    it('shows a page-level finding of a page without any heading', async () => {
+        // A page without headings has no list to place the missing-h1 finding
+        // in; it must still be shown, and be the jump target of its summary.
+        const pageError = makeError('mindfula11y.structure.headings.error.missingH1', null);
+        const view = await mount([], [pageError]);
+
+        const issue = view.renderRoot.querySelector<HTMLElement>('[data-scope="page"]');
+
+        expect(issue?.textContent).toContain('mindfula11y.structure.headings.error.missingH1');
+        expect(view.renderRoot.querySelector('.empty')).not.toBeNull();
+    });
+
     /** The decorative lanes of a list item, an empty lane (nothing drawn) reading as 'none'. */
     const laneStates = (node: HTMLElement): string[] =>
         Array.from(node.querySelectorAll(':scope > [aria-hidden="true"] > *')).map(

@@ -6,8 +6,9 @@ import "@typo3/backend/element/spinner-element.js";
 import { AltTextApi } from "./alt-text-api.js";
 import { errorView } from "./request-error.js";
 class GenerateAltTextControl {
-  constructor(selector, demand) {
+  constructor(selector, demand, labels = {}) {
     this.busy = false;
+    TYPO3.lang = { ...TYPO3.lang, ...labels };
     DocumentService.ready().then(() => {
       const control = document.querySelector(selector);
       const itemName = control?.dataset.itemName ?? "";

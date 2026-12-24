@@ -79,7 +79,10 @@ export class LandmarkStructure extends StructureView<LandmarkNode> {
     }
 
     private renderRoleControl(node: LandmarkNode, label: string, editable: boolean): TemplateResult {
-        if (editable && node.record !== null) {
+        // No available roles means the form engine offers no items for the
+        // field (as the heading view's level select): an empty select could
+        // not be operated.
+        if (editable && node.record !== null && Object.keys(node.availableRoles).length > 0) {
             return this.renderValueSelect(node, {
                 id: `role-${node.id}`,
                 className: 'role',

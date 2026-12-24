@@ -96,8 +96,8 @@ final class RecordSnapshotServiceTest extends AbstractAuthorizationTestCase
     /**
      * The exception: page columns written without anyone editing the page —
      * core's frontend render (SYS_LASTCHANGED) and the extension's own scan
-     * bookkeeping, which DataHandler stores along with tstamp and
-     * l10n_diffsource.
+     * bookkeeping — and DataHandler's bookkeeping of a save (tstamp,
+     * l10n_diffsource), which no check reads.
      *
      * @return array<string, array{string, int|string}>
      */

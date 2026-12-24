@@ -160,7 +160,8 @@ Accepts all arguments of `<mindfula11y:heading>`, plus:
 1. `type`, if set. It is used as given, not incremented.
 2. Otherwise from the heading registered as `ancestorId`: its level plus `levels`. It must be
    rendered **before** this heading.
-3. Otherwise from the record named by the record arguments: its stored type plus `levels`.
+3. Otherwise from the record named by the record arguments: its stored type plus `levels`. A
+   record without a stored type counts as `h2`, the tag its own heading renders.
 4. Otherwise, without an `ancestorId`, from the content element being rendered, when its record
    has the heading-type column (`recordColumnName`).
 5. Otherwise `h2`. An `ancestorId` that does not resolve is not replaced by the content element.

@@ -47,6 +47,21 @@
         gap: var(--mindfula11y-space-xs);
     }
 
+    .origin {
+        display: flex;
+        flex-direction: column;
+        max-inline-size: var(--mindfula11y-line-limit);
+        overflow-wrap: anywhere;
+    }
+
+    .file {
+        font-weight: 600;
+    }
+
+    .used-in {
+        color: var(--mindfula11y-text-subtle);
+    }
+
     .editor {
         display: flex;
         flex-direction: column;

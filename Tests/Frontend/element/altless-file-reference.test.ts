@@ -87,6 +87,27 @@ describe('AltlessFileReference decorative state', () => {
         expect(view.renderRoot.querySelector('.actions button:last-child')?.getAttribute('aria-disabled')).toBe('true');
     });
 
+    it('says which image the card is about and where it is used', async () => {
+        const view = document.createElement('mindfula11y-altless-file-reference');
+        view.fileName = 'hut.jpg';
+        view.usedIn = 'Used in Page Content "Summer week" on page "Mountain huts"';
+        document.body.append(view);
+        await view.updateComplete;
+
+        // The group name tells the cards' identical controls apart.
+        expect(view.renderRoot.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe('hut.jpg');
+        expect(view.renderRoot.querySelector('.origin')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+            'hut.jpg Used in Page Content "Summer week" on page "Mountain huts"',
+        );
+    });
+
+    it('renders no origin line and no group for a card without a file name', async () => {
+        const view = await mount(false);
+
+        expect(view.renderRoot.querySelector('.origin')).toBeNull();
+        expect(view.renderRoot.querySelector('[role="group"]')).toBeNull();
+    });
+
     it('identifies a decorative reference when editing is unavailable', async () => {
         const view = await mount(false);
 

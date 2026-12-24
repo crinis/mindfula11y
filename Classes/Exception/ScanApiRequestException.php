@@ -26,7 +26,8 @@ namespace MindfulMarkup\MindfulA11y\Exception;
 /**
  * Class ScanApiRequestException.
  *
- * Thrown when the external scanner API answers a request with an error status.
+ * Thrown when the external scanner API answers a request with an error
+ * status, or does not answer at all (status 0, see isUnreachable()).
  * Carries the RFC 9457 problem details of the response so callers can surface
  * the API's explanation (e.g. "AI audit is not enabled on this server.") to
  * the editor instead of a generic failure message.
@@ -34,7 +35,7 @@ namespace MindfulMarkup\MindfulA11y\Exception;
 class ScanApiRequestException extends \RuntimeException
 {
     /**
-     * @param int $statusCode HTTP status code of the API response.
+     * @param int $statusCode HTTP status code of the API response; 0 when there was none.
      * @param string $problemTitle The problem+json "title" member, if any.
      * @param string $problemDetail The problem+json "detail" member, if any.
      * @param int|null $retryAfter Seconds the response's Retry-After header asks to wait, if any.
@@ -58,6 +59,15 @@ class ScanApiRequestException extends \RuntimeException
     public function getStatusCode(): int
     {
         return $this->statusCode;
+    }
+
+    /**
+     * Whether the request got no answer: the scanner's host could not be
+     * resolved or connected to, or the request timed out.
+     */
+    public function isUnreachable(): bool
+    {
+        return $this->statusCode === 0;
     }
 
     /**

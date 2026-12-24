@@ -75,6 +75,25 @@ final class GenerateAltTextControlTest extends AbstractAuthorizationTestCase
         self::assertCount(1, $result['javaScriptModules'] ?? []);
     }
 
+    /**
+     * The labels travel with the control itself. Labels registered on the
+     * PageRenderer never reach the browser when the image reference is
+     * expanded through AJAX — core's default for inline children — and the
+     * toasts after a click then came up empty.
+     */
+    public function testTheControlCarriesItsLabels(): void
+    {
+        $GLOBALS['TYPO3_CONF_VARS']['EXTENSIONS']['mindfula11y']['openAIApiKey'] = 'sk-functional-test';
+
+        $result = $this->renderForFileReference();
+
+        $labels = $result['javaScriptModules'][0]->getItems()[0]['args'][2] ?? null;
+        self::assertIsArray($labels);
+        self::assertSame('Alternative text generated.', $labels['mindfula11y.altText.generate.success'] ?? null);
+        self::assertArrayHasKey('mindfula11y.altText.generate.error.unknown.description', $labels);
+        self::assertArrayHasKey('mindfula11y.altText.generate.decorative', $labels);
+    }
+
     public function testRendersNothingWithoutAnApiKey(): void
     {
         $GLOBALS['TYPO3_CONF_VARS']['EXTENSIONS']['mindfula11y']['openAIApiKey'] = '';

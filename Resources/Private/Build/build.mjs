@@ -70,8 +70,7 @@ const cssTargets = {
 
 /**
  * Output subdirectories owned by this build. Files in them with no matching
- * source are stale (renamed/deleted source) and get pruned. The legacy flat
- * `.js` files at the output root are never touched.
+ * source are stale (renamed/deleted source) and get pruned.
  */
 const ownedOutDirs = ['element', 'lib', 'service', 'styles'];
 

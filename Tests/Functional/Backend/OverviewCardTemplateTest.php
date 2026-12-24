@@ -66,4 +66,34 @@ final class OverviewCardTemplateTest extends AbstractAuthorizationTestCase
     {
         self::assertStringNotContainsString('callout', $this->renderCard(['hasScanAccess' => true]));
     }
+
+    /**
+     * In the page module an empty card is simply absent. The module's own
+     * Overview has nothing else on the page: it asks for a notice instead of
+     * rendering blank (a folder, a page with every check switched off).
+     */
+    public function testNothingToCheckIsSaidWhereTheCallerAsksForIt(): void
+    {
+        $html = $this->renderCard(['hasScanAccess' => true, 'headingLevel' => 1, 'explainEmpty' => true]);
+
+        self::assertMatchesRegularExpression('#<h1>\s*Nothing to check on this page\s*</h1>#', $html);
+    }
+
+    /**
+     * The notice also shows for a regular page whose checks are switched off
+     * or withheld from this editor: it must not state that the page has no
+     * frontend view or that no images were found, which nobody looked at.
+     */
+    public function testNothingToCheckClaimsNothingAboutThePage(): void
+    {
+        $html = $this->renderCard([
+            'previewUrl' => 'https://example.com/page',
+            'headingLevel' => 1,
+            'explainEmpty' => true,
+        ]);
+
+        self::assertStringContainsString('Nothing to check on this page', $html);
+        self::assertStringNotContainsString('This page has no frontend view', $html);
+        self::assertStringNotContainsString('were found', $html);
+    }
 }

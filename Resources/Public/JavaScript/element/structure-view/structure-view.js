@@ -18,6 +18,7 @@ import "@typo3/backend/element/spinner-element.js";
 import { scrollIntoViewCentered } from "../../lib/dom.js";
 import { impactState, renderSeverityChip, renderViewportBadges } from "../../lib/status-render.js";
 import { dispatch } from "../../lib/types.js";
+import { withQueryParams } from "../../lib/url.js";
 import { RecordApi } from "../../service/record-api.js";
 import { baseStyles } from "../../styles/base-styles.js";
 import chipStyles from "../../styles/chip.css.js";
@@ -269,9 +270,15 @@ class StructureView extends LitElement {
   hasRecord(node) {
     return node.record !== null;
   }
-  /** Edit link to the record's FormEngine field. Callers narrow via {@link hasRecord} before calling. */
+  /**
+   * Edit link to the record's form, returning to this view when the form is
+   * closed. Callers narrow via {@link hasRecord} before calling.
+   */
   renderEditLink(node, label) {
-    return html`<a class="edit" data-control="edit" href=${node.record.editLink}>
+    const href = withQueryParams(node.record.editLink, {
+      returnUrl: window.location.pathname + window.location.search
+    });
+    return html`<a class="edit" data-control="edit" href=${href}>
             <typo3-backend-icon identifier="actions-open" size="small"></typo3-backend-icon>
             <span class="sr-only">${lll(`${this.labelPrefix}.edit`)}: ${label}</span>
         </a>`;

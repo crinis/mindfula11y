@@ -84,7 +84,7 @@ const analyzeHeadings = (doc, options = {}) => {
   const parentStack = [];
   const nodesByRelationId = /* @__PURE__ */ new Map();
   const h1Count = headings.filter((heading) => levelOf(heading) === 1).length;
-  if (headings.length > 0 && h1Count === 0) {
+  if (h1Count === 0) {
     collector.pageError(HEADING_ERROR_KEYS.missingH1, "moderate");
   }
   const attachNonHeadingNode = (element, kind, level, relation) => {

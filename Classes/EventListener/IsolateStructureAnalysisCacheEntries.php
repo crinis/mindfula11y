@@ -22,10 +22,11 @@ use TYPO3\CMS\Frontend\ContentObject\Event\BeforeStdWrapContentStoredInCacheEven
  * An analysis render is a preview: it may show a hidden page, a workspace
  * draft, a simulated time or a simulated frontend group. Its page cache is
  * disabled (StructureAnalysisDisableCacheMiddleware), which also skips every
- * stdWrap.cache READ — but core writes stdWrap.cache entries regardless of
- * the cache instruction (ContentObjectRenderer::stdWrap_cacheStore(), TYPO3
- * 13 and 14 alike). A menu cached under a shared key would then serve the
- * preview's content to every later visitor until the entry expires.
+ * stdWrap.cache READ — but TYPO3 13 writes stdWrap.cache entries regardless
+ * of the cache instruction (ContentObjectRenderer::stdWrap_cacheStore()). A
+ * menu cached under a shared key would then serve the preview's content to
+ * every later visitor until the entry expires. TYPO3 14 skips that write
+ * itself and never dispatches this event for such a render.
  *
  * The event cannot cancel the write, so the entry is moved out of reach
  * instead: under a prefixed key derived from the original one, with the

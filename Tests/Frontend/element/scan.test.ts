@@ -263,6 +263,52 @@ describe('Scan', () => {
         expect(createScanMock).toHaveBeenCalledTimes(1);
     });
 
+    it('creates only one scan when the first load of the new scan fails', async () => {
+        // The scan is under way at the scanner even though its status could
+        // not be read yet: a second create would orphan it. It stays
+        // cancelable, and the failed load offers a retry of its own.
+        createScanMock.mockResolvedValue({ scanId: 'new-scan', status: ScanStatus.Pending });
+        loadScanMock.mockRejectedValue(new RequestError('Load failed', 'The scanner did not answer.', 500));
+        const view = await mount('');
+
+        button(view, 'trigger').click();
+        await settle(view);
+        const trigger = button(view, 'trigger');
+        expect(trigger.getAttribute('aria-disabled')).toBe('true');
+        trigger.click();
+        await settle(view);
+
+        expect(createScanMock).toHaveBeenCalledTimes(1);
+        expect(button(view, 'cancel')).not.toBeNull();
+        expect(view.renderRoot.querySelector('button[data-action="reload"]')?.textContent).toContain(
+            'mindfula11y.scan.retry',
+        );
+    });
+
+    it("titles a failed status request with the backend's message, not as a failed scan", async () => {
+        loadScanMock.mockRejectedValue(new RequestError('Scanner API not reachable', 'Check the API URL.', 503));
+        const view = await mount('stored-scan');
+
+        const notice = view.renderRoot.querySelector('mindfula11y-notice[state="danger"]');
+        expect(notice?.textContent).toContain('Scanner API not reachable');
+        expect(notice?.textContent).toContain('Check the API URL.');
+        expect(notice?.textContent).not.toContain('mindfula11y.scan.error.loading');
+    });
+
+    it('keeps the results in view when starting a new scan fails', async () => {
+        loadScanMock.mockResolvedValue(makeResult(ScanStatus.Completed));
+        createScanMock.mockRejectedValue(new RequestError('Create failed', 'The scanner said no.', 500));
+        const view = await mount('stored-scan');
+
+        button(view, 'trigger').click();
+        await settle(view);
+
+        expect(view.renderRoot.querySelector('mindfula11y-notice[state="danger"]')?.textContent).toContain(
+            'Create failed',
+        );
+        expect(view.renderRoot.textContent).toContain('mindfula11y.scan.noIssues');
+    });
+
     it('ignores the trigger during the initial load of an existing scan', async () => {
         loadScanMock.mockReturnValue(new Promise<never>(() => {}));
         const view = await mount('stored-scan');

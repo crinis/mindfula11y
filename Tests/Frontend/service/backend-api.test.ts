@@ -43,6 +43,15 @@ vi.mock('@typo3/core/ajax/ajax-request.js', () => ({
     },
 }));
 
+/** The query arguments getJson() handed to AjaxRequest. */
+const sentQueryArguments = (): URLSearchParams => {
+    const [params] = withQueryArguments.mock.calls[0] ?? [];
+    if (!(params instanceof URLSearchParams)) {
+        throw new Error('Query arguments were not sent as URLSearchParams');
+    }
+    return params;
+};
+
 describe('backend-api', () => {
     beforeEach(() => {
         ajaxGet.mockReset();
@@ -84,7 +93,26 @@ describe('backend-api', () => {
 
             await getJson('mindfula11y_test', { scanId: 'abc' });
 
-            expect(withQueryArguments).toHaveBeenCalledWith({ scanId: 'abc' });
+            expect([...sentQueryArguments()]).toEqual([['scanId', 'abc']]);
+        });
+
+        it('sends query values verbatim, as indexed entries for a list', async () => {
+            // TYPO3 13's AjaxRequest runs an object of arguments through
+            // decodeURI(), which strips one level of percent-encoding: the
+            // server then receives `/café` for the URL `/caf%C3%A9`. Ready-made
+            // URLSearchParams are passed through untouched by both majors.
+            ajaxGet.mockResolvedValue({ resolve: () => Promise.resolve({}) });
+
+            await getJson('mindfula11y_test', {
+                scanId: 'abc',
+                pageUrls: ['https://example.test/caf%C3%A9', 'https://example.test/a?b=1&c=2'],
+            });
+
+            expect([...sentQueryArguments()]).toEqual([
+                ['scanId', 'abc'],
+                ['pageUrls[0]', 'https://example.test/caf%C3%A9'],
+                ['pageUrls[1]', 'https://example.test/a?b=1&c=2'],
+            ]);
         });
 
         it('converts a structured backend error body into a RequestError', async () => {

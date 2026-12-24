@@ -54,7 +54,7 @@ let HeadingStructure = class extends StructureView {
   }
   /** Heading page errors render as rows in the same flat list as node errors. */
   renderPageErrors() {
-    return nothing;
+    return this.nodes.length === 0 ? super.renderPageErrors() : nothing;
   }
   /**
    * One document walk collecting the relation participants: the ids some

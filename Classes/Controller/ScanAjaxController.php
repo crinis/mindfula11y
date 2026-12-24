@@ -97,7 +97,11 @@ final readonly class ScanAjaxController
             return $pageRecord;
         }
 
-        $body = $this->scanApiService->getReport($scanId, $format);
+        try {
+            $body = $this->scanApiService->getReport($scanId, $format);
+        } catch (ScanApiRequestException) {
+            return $this->errorResponse('scan.error.apiNotReachable', 503);
+        }
         if (null === $body) {
             return $this->errorResponse('scan.error.reportFailed', 500);
         }
@@ -292,6 +296,11 @@ final readonly class ScanAjaxController
         try {
             $scan = $this->scanApiService->getScan($scanId, $pageUrls);
         } catch (ScanApiRequestException $exception) {
+            // A 5xx keeps the client polling with backoff; the 404 below
+            // would make it forget a scan that is merely out of reach.
+            if ($exception->isUnreachable()) {
+                return $this->errorResponse('scan.error.apiNotReachable', 503);
+            }
             // Rate limited: passed on with the scanner's Retry-After, so the
             // polling scan view backs off instead of hammering the limit that
             // every editor of this installation shares.
@@ -341,6 +350,9 @@ final readonly class ScanAjaxController
         try {
             $scanData = $this->scanApiService->cancelScan($scanId);
         } catch (ScanApiRequestException $exception) {
+            if ($exception->isUnreachable()) {
+                return $this->errorResponse('scan.error.apiNotReachable', 503);
+            }
             // 409 = scan already terminal; the client resolves it by reloading.
             $status = $exception->getStatusCode() === 409 ? 409 : 500;
             $description = $exception->getProblemDetail() !== '' ? $exception->getProblemDetail() : null;

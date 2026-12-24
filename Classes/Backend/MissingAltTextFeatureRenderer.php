@@ -70,11 +70,10 @@ final readonly class MissingAltTextFeatureRenderer
         // Module data is GET-writable: only accept the page-levels values the
         // menu offers.
         $pageLevels = $this->menuBuilder->sanitizePageLevels($context->moduleData->get('pageLevels', 0));
-        $tableName = (string)$context->moduleData->get('tableName', '');
-
-        // Ensure tableName is valid. If the table doesn't exist in TCA (e.g. '0' or invalid param),
-        // fallback to empty string (All Record Types)
-        if ($tableName !== '' && !isset($GLOBALS['TCA'][$tableName])) {
+        // Anything that is not a table in TCA ('0', an array from
+        // `tableName[]=x`) means "all record types".
+        $tableName = $context->moduleData->get('tableName', '');
+        if (!is_string($tableName) || !isset($GLOBALS['TCA'][$tableName])) {
             $tableName = '';
         }
 

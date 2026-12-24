@@ -33,6 +33,17 @@ describe('analyzeHeadings', () => {
         expect(analysis.errors[0]?.nodeId).toBeNull();
     });
 
+    it('flags missingH1 on a page without any heading', () => {
+        // The page with the least structure must not be the one reported clean.
+        document.body.innerHTML = `
+            <p>Text only</p>
+        `;
+
+        const analysis = analyzeHeadings(document);
+        expect(analysis.nodes).toEqual([]);
+        expect(analysis.errors.map((error) => error.key.split('.').pop())).toEqual(['missingH1']);
+    });
+
     it('does not flag missingH1 when an h1 is present', () => {
         document.body.innerHTML = `
             <h1>Title</h1>

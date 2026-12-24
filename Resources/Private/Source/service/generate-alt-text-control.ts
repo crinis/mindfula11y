@@ -38,12 +38,18 @@ import { errorView } from './request-error.js';
  * mindfula11y AJAX endpoint and writes it into the field's visible input —
  * or, when the model judges the image decorative, explains that instead.
  * Instantiated by the control's JavaScriptModuleInstruction with the control
- * anchor's id selector and the signed generation demand.
+ * anchor's id selector, the signed generation demand and the labels of its
+ * toasts.
  */
 export class GenerateAltTextControl {
     private busy: boolean = false;
 
-    constructor(selector: string, demand: GenerateAltTextDemand) {
+    constructor(selector: string, demand: GenerateAltTextDemand, labels: Record<string, string> = {}) {
+        // The control brings its labels along and registers them the way
+        // core does for AJAX-loaded form children: an image reference
+        // expanded after the page loaded delivers this instruction, but no
+        // labels from PHP's PageRenderer.
+        TYPO3.lang = { ...TYPO3.lang, ...labels };
         DocumentService.ready().then(() => {
             const control = document.querySelector<HTMLAnchorElement>(selector);
             const itemName = control?.dataset.itemName ?? '';

@@ -589,6 +589,9 @@ final readonly class AltlessFileReferenceRepository
 
         $tableClauses = [];
         foreach ($tables as $table) {
+            if ($table->pageIds === []) {
+                continue;
+            }
             $queryBuilder->leftJoin(
                 'sys_file_reference',
                 $table->tableName,
@@ -638,7 +641,10 @@ final readonly class AltlessFileReferenceRepository
                 $queryBuilder->expr()->isNotNull($table->tableName . '.uid'),
                 $queryBuilder->expr()->eq('sys_file_reference.tablenames', $queryBuilder->createNamedParameter($table->tableName, Connection::PARAM_STR)),
                 $queryBuilder->expr()->in('sys_file_reference.fieldname', $queryBuilder->createNamedParameter($table->fileColumnNames, Connection::PARAM_STR_ARRAY)),
-                $queryBuilder->expr()->in('sys_file_reference.pid', $queryBuilder->createNamedParameter($table->pageIds, Connection::PARAM_INT_ARRAY)),
+                // Integer literals, not bound parameters: the list holds one
+                // id per page of the tree and repeats for every table, which
+                // exceeds the database's placeholder limit on a large site.
+                $queryBuilder->expr()->in('sys_file_reference.pid', array_map(intval(...), $table->pageIds)),
                 FileReferenceLanguageScope::createClause($queryBuilder, $table->tableName, $languageId),
                 !empty($authModeClauses) ? $queryBuilder->expr()->and(...$authModeClauses) : null
             );

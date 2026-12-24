@@ -203,6 +203,16 @@ describe('analyzeLandmarks', () => {
         expect(analysis.errors[0]?.nodeId).toBeNull();
     });
 
+    it('flags missingMain on a page without any landmark', () => {
+        document.body.innerHTML = `
+            <div>Text only</div>
+        `;
+
+        const analysis = analyzeLandmarks(document);
+        expect(analysis.nodes).toEqual([]);
+        expect(analysis.errors.map((error) => error.key.split('.').pop())).toEqual(['missingMain']);
+    });
+
     it('flags duplicateMain once per extra main landmark', () => {
         document.body.innerHTML = `
             <main></main>

@@ -130,9 +130,7 @@ class DescendantViewHelper extends AbstractHeadingViewHelper
      *
      * 1. the heading registered under `ancestorId` in this render pass;
      * 2. the record named by the record arguments — an uncached plugin on a
-     *    cached page renders alone, with nothing registered. Only its child
-     *    type is read here; its own type is the shared record step of
-     *    resolveHeadingType();
+     *    cached page renders alone, with nothing registered;
      * 3. without an `ancestorId`, the content element being rendered.
      *
      * A named ancestor that does not resolve is not replaced by the content
@@ -146,10 +144,27 @@ class DescendantViewHelper extends AbstractHeadingViewHelper
             return $relation;
         }
         if ($this->hasRecordInformation()) {
-            return new HeadingRelation(type: null, childType: $this->resolveRecordChildType());
+            return $this->recordRelation();
         }
 
         return $ancestorId === '' ? $this->contentElementRelation() : null;
+    }
+
+    /**
+     * The relation of the record named by the record arguments.
+     */
+    private function recordRelation(): HeadingRelation
+    {
+        return new HeadingRelation(
+            // A record without a stored type renders its heading as the
+            // default tag; the resolver does not tell it from a missing one.
+            type: $this->resolveRecordHeadingType(
+                (int)$this->arguments['recordUid'],
+                (string)$this->arguments['recordTableName'],
+                (string)$this->arguments['recordColumnName'],
+            ) ?? HeadingType::from($this->tagName),
+            childType: $this->resolveRecordChildType(),
+        );
     }
 
     /**
@@ -200,7 +215,11 @@ class DescendantViewHelper extends AbstractHeadingViewHelper
         }
         $contentObject = $this->contentElement();
         $tableName = (string)$contentObject?->getCurrentTable();
-        $uid = (int)($contentObject?->data['_LOCALIZED_UID'] ?? $contentObject?->data['uid'] ?? 0);
+        $row = $contentObject?->data ?? [];
+        // The translation's uid as core reads it too: among the computed
+        // properties of TYPO3 14's record rendering, in `_LOCALIZED_UID` of the
+        // classic one.
+        $uid = (int)($row['_computed']['localizedUid'] ?? $row['_LOCALIZED_UID'] ?? $row['uid'] ?? 0);
 
         return $tableName !== '' && $uid > 0 ? ['tableName' => $tableName, 'uid' => $uid] : null;
     }

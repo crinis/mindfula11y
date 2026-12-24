@@ -134,10 +134,10 @@ const analyzeLandmarks = (doc, options = {}) => {
     }
   });
   const collector = createErrorCollector(viewport);
+  if (!flat.some((node) => node.role === "main")) {
+    collector.pageError(ERROR_KEYS.missingMain, "moderate");
+  }
   if (flat.length > 0) {
-    if (!flat.some((node) => node.role === "main")) {
-      collector.pageError(ERROR_KEYS.missingMain, "moderate");
-    }
     for (const [role, keys] of Object.entries(SINGLETON_TOP_LEVEL_ROLES)) {
       const instances = flat.filter((node) => node.role === role);
       if (instances.length > 1) {

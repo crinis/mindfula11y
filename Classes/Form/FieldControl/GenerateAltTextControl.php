@@ -34,7 +34,6 @@ use TYPO3\CMS\Backend\Form\AbstractNode;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Localization\LanguageService;
 use TYPO3\CMS\Core\Page\JavaScriptModuleInstruction;
-use TYPO3\CMS\Core\Page\PageRenderer;
 use TYPO3\CMS\Core\Resource\File;
 use TYPO3\CMS\Core\Resource\ResourceFactory;
 use TYPO3\CMS\Core\Utility\StringUtility;
@@ -55,7 +54,6 @@ class GenerateAltTextControl extends AbstractNode
     public function __construct(
         protected readonly OpenAIService $openAIService,
         protected readonly ResourceFactory $resourceFactory,
-        protected readonly PageRenderer $pageRenderer,
         protected readonly PermissionService $permissionService,
         protected readonly DemandSignatureService $demandSignatureService,
         protected readonly AltTextDemandFactory $altTextDemandFactory,
@@ -102,15 +100,18 @@ class GenerateAltTextControl extends AbstractNode
             return [];
         }
 
-        $this->pageRenderer->addInlineLanguageLabelArray($this->moduleLabelService->getInlineLanguageLabels([
-            'altText.generate.loading',
+        // Handed to the control's own instruction, not registered on the
+        // PageRenderer: an image reference expanded through AJAX (core's
+        // default for inline children) delivers the instruction, but nothing
+        // the PageRenderer collected.
+        $labels = $this->moduleLabelService->getInlineLanguageLabels([
             'altText.generate.success',
             'altText.generate.success.description',
             'altText.generate.error.unknown',
             'altText.generate.error.unknown.description',
             'altText.generate.decorative',
             'altText.generate.decorative.description',
-        ]));
+        ]);
 
         $id = StringUtility::getUniqueId('mindfula11y-generate-alt-text-');
 
@@ -125,7 +126,7 @@ class GenerateAltTextControl extends AbstractNode
             'javaScriptModules' => [
                 JavaScriptModuleInstruction::create(
                     '@mindfulmarkup/mindfula11y/service/generate-alt-text-control.js'
-                )->instance('#' . $id, $this->demandSignatureService->serialize($generateAltTextDemand)),
+                )->instance('#' . $id, $this->demandSignatureService->serialize($generateAltTextDemand), $labels),
             ],
         ];
     }

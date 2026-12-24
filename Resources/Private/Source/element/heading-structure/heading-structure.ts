@@ -110,8 +110,10 @@ export class HeadingStructure extends StructureView<HeadingNode> {
     }
 
     /** Heading page errors render as rows in the same flat list as node errors. */
-    protected override renderPageErrors(): typeof nothing {
-        return nothing;
+    protected override renderPageErrors(): TemplateResult | typeof nothing {
+        // A page without any heading has no list: its findings (the missing
+        // h1) fall back to the shared placement above the empty state.
+        return this.nodes.length === 0 ? super.renderPageErrors() : nothing;
     }
 
     /**

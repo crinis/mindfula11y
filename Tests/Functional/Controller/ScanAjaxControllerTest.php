@@ -37,6 +37,7 @@ use Psr\Log\NullLogger;
 use TYPO3\CMS\Backend\Routing\PreviewUriBuilder;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
+use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Http\JsonResponse;
 use TYPO3\CMS\Core\Http\RequestFactory;
 
@@ -841,6 +842,44 @@ final class ScanAjaxControllerTest extends AbstractAuthorizationTestCase
         );
     }
 
+    /**
+     * A scanner that does not answer is not a scanner that forgot the scan:
+     * a 404 would make the scan view drop the stored id and create a new
+     * scan. The 503 keeps it polling with backoff and names the cause.
+     */
+    public function testGetActionReportsAnUnreachableScannerAsSuch(): void
+    {
+        $this->seedScanId(10, 'scan-page-10-get');
+        $this->logInBackendUser(2);
+
+        $response = $this->controllerWithScannerAnswering(null)
+            ->getAction($this->createGetRequest(['scanId' => 'scan-page-10-get']));
+
+        $this->assertErrorResponse($response, 503, 'scan.error.apiNotReachable');
+    }
+
+    public function testCancelActionReportsAnUnreachableScannerAsSuch(): void
+    {
+        $this->seedScanId(10, 'scan-page-10-cancel');
+        $this->logInBackendUser(2);
+
+        $response = $this->controllerWithScannerAnswering(null)
+            ->cancelAction($this->createJsonRequest(['scanId' => 'scan-page-10-cancel']));
+
+        $this->assertErrorResponse($response, 503, 'scan.error.apiNotReachable');
+    }
+
+    public function testReportActionReportsAnUnreachableScannerAsSuch(): void
+    {
+        $this->seedScanId(10, 'scan-page-10-report');
+        $this->logInBackendUser(2);
+
+        $response = $this->controllerWithScannerAnswering(null)
+            ->reportAction($this->createGetRequest(['scanId' => 'scan-page-10-report', 'format' => 'html']));
+
+        $this->assertErrorResponse($response, 503, 'scan.error.apiNotReachable');
+    }
+
     /** A scanner's answer to an accepted create request. */
     private function scanCreatedResponse(): ResponseInterface
     {
@@ -851,8 +890,9 @@ final class ScanAjaxControllerTest extends AbstractAuthorizationTestCase
      * The controller wired to a scanner that answers every request with
      * $scannerResponse — the decoded JSON bodies sent to it are collected in
      * $sentScannerRequestBodies; everything else comes from the container.
+     * Without a response the scanner is unreachable.
      */
-    private function controllerWithScannerAnswering(ResponseInterface $scannerResponse): ScanAjaxController
+    private function controllerWithScannerAnswering(?ResponseInterface $scannerResponse): ScanAjaxController
     {
         $GLOBALS['TYPO3_CONF_VARS']['EXTENSIONS']['mindfula11y']['scannerApiUrl'] = 'https://scanner.invalid';
         $requestFactory = $this->createMock(RequestFactory::class);
@@ -863,7 +903,7 @@ final class ScanAjaxControllerTest extends AbstractAuthorizationTestCase
                     $this->sentScannerRequestBodies[] = json_decode((string)$options['body'], true, flags: JSON_THROW_ON_ERROR);
                 }
 
-                return $scannerResponse;
+                return $scannerResponse ?? throw new \RuntimeException('cURL error 6: Could not resolve host');
             }
         );
 
@@ -886,6 +926,7 @@ final class ScanAjaxControllerTest extends AbstractAuthorizationTestCase
                 $this->get(ModuleSettingsService::class),
                 $this->get(PagePreviewService::class),
                 $this->get(SiteLanguageService::class),
+                $this->get(ConnectionPool::class),
             ),
             scanDemandFactory: $this->get(ScanDemandFactory::class),
             responseFactory: $this->get(ResponseFactoryInterface::class),

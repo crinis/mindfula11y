@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace MindfulMarkup\MindfulA11y\Tests\Functional\Backend;
 
 use MindfulMarkup\MindfulA11y\Backend\OverviewViewStateFactory;
+use MindfulMarkup\MindfulA11y\Service\ModuleSettingsService;
 use MindfulMarkup\MindfulA11y\Service\ScanStateService;
 use MindfulMarkup\MindfulA11y\Tests\Functional\AbstractAuthorizationTestCase;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
@@ -50,6 +51,28 @@ final class OverviewViewStateFactoryScanCardTest extends AbstractAuthorizationTe
         self::assertIsArray($page);
 
         return $page;
+    }
+
+    /**
+     * The overview counts the images without alternative text of this page
+     * alone, with the default filters. Its "View details" link must open
+     * that view — not the list with whatever page scope, record type and
+     * filters the editor used last, which shows a different number.
+     */
+    public function testTheMissingAltTextLinkOpensTheViewItsCountWasTakenFrom(): void
+    {
+        $this->logInBackendUser(2);
+        $page = BackendUtility::getRecord('pages', 10);
+        self::assertIsArray($page);
+
+        $state = $this->subject()->build(10, 0, $page, null, $this->get(ModuleSettingsService::class)->getConvertedPageTsConfig(10));
+
+        self::assertIsString($state['missingAltTextUri']);
+        parse_str((string)parse_url($state['missingAltTextUri'], PHP_URL_QUERY), $query);
+        self::assertSame(
+            ['pageLevels' => '0', 'tableName' => '', 'filterFileMetaData' => '1', 'showDecorative' => '0', 'showAllReferences' => '0'],
+            array_intersect_key($query, array_flip(['pageLevels', 'tableName', 'filterFileMetaData', 'showDecorative', 'showAllReferences'])),
+        );
     }
 
     public function testSinglePageScanReusesTheStoredScanAndFiltersByThePreviewUrl(): void

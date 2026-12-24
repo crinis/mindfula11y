@@ -57,6 +57,10 @@ export class AltlessFileReference extends LitElement {
     @property({ attribute: 'preview-url' }) previewUrl: string = '';
     @property({ attribute: 'original-url' }) originalUrl: string = '';
     @property({ type: Number }) uid: number = 0;
+    /** The image's file name: heads the card and names its group of controls. */
+    @property({ attribute: 'file-name' }) fileName: string = '';
+    /** Where the image is used, in words (record kind and title, page). */
+    @property({ attribute: 'used-in' }) usedIn: string = '';
     @property({ attribute: 'record-edit-link' }) recordEditLink: string = '';
     @property({ attribute: 'record-edit-link-label' }) recordEditLinkLabel: string = '';
     @property({ attribute: 'decorative-editable', type: Boolean }) decorativeEditable: boolean = false;
@@ -92,10 +96,21 @@ export class AltlessFileReference extends LitElement {
     }
 
     override render(): TemplateResult {
-        return html`<div class="surface card">
+        // Every card has the same controls ("Alternative text", "Save"): the
+        // group name tells them apart for assistive technology.
+        const named = this.fileName !== '';
+        return html`<div class="surface card" role=${named ? 'group' : nothing} aria-label=${named ? this.fileName : nothing}>
             <div class="body">
                 ${this.renderPreview()}
                 <div class="content">
+                    ${
+                        named
+                            ? html`<p class="origin">
+                                  <span class="file">${this.fileName}</span>
+                                  ${this.usedIn === '' ? nothing : html`<span class="used-in">${this.usedIn}</span>`}
+                              </p>`
+                            : nothing
+                    }
                     ${this.renderEditor()} ${this.renderFallback()}
                     ${
                         this.recordEditLink !== ''

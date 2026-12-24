@@ -84,6 +84,49 @@ final class AltlessFileReferenceViewHelperTest extends AbstractAuthorizationTest
         return $view->render();
     }
 
+    /**
+     * A card must say which image it is about and where that image is used:
+     * with "All subpages" selected a thumbnail and "[tt_content][100]" do not
+     * tell the editor which page an image belongs to.
+     */
+    #[Test]
+    public function cardNamesTheFileAndWhereItIsUsed(): void
+    {
+        $this->logInBackendUser(2);
+
+        $html = $this->renderFirstListedReference();
+
+        self::assertStringContainsString('file-name="image.jpg"', $html);
+        self::assertStringContainsString(
+            'used-in="' . htmlspecialchars('Used in Page Content "Editable content" on page "Editable"') . '"',
+            $html,
+        );
+        self::assertStringContainsString(
+            'record-edit-link-label="' . htmlspecialchars('Edit Page Content "Editable content"') . '"',
+            $html,
+        );
+    }
+
+    /**
+     * The listing is scoped by the page a reference is stored on. Where its
+     * record sits on another page — inconsistent data, a moved record — the
+     * card must not name a record or page the editor may not read.
+     */
+    #[Test]
+    public function cardDoesNotNameARecordOnAPageTheEditorCannotRead(): void
+    {
+        $this->logInBackendUser(2);
+        $this->getConnectionPool()->getConnectionForTable('tt_content')
+            ->update('tt_content', ['pid' => 14], ['header' => 'Editable content']);
+
+        $html = $this->renderFirstListedReference();
+
+        self::assertStringContainsString('file-name="image.jpg"', $html);
+        self::assertStringNotContainsString('used-in=', $html);
+        self::assertStringNotContainsString('No Access', $html);
+        self::assertStringNotContainsString('Editable content', $html);
+    }
+
     #[Test]
     #[DataProvider('emptyingMetadataDraftProvider')]
     public function noFallbackIsAdvertisedWhenTheWorkspaceDraftHasNoMetadataAlternative(

@@ -198,7 +198,7 @@ export class ScanIssueCount extends LitElement {
             }
             return {
                 state: 'danger',
-                text: errorView(this.controller.error, 'mindfula11y.scan.error.loading').title,
+                text: errorView(this.controller.error, 'mindfula11y.scan.error.getFailed').title,
                 retry: this.controller.effectiveScanId() !== '',
             };
         }
@@ -212,8 +212,8 @@ export class ScanIssueCount extends LitElement {
     }
 
     private viewFromResult(result: ScanResult): StatusView {
-        // The compact callout reuses the loading-error label for a failed scan
-        // — there is no room for the scan module's full failure description.
+        // A failed scan gets one short sentence here — there is no room for
+        // the scan module's full failure description.
         if (result.status === ScanStatus.Failed) {
             return { state: 'danger', text: lll('mindfula11y.scan.error.loading') };
         }

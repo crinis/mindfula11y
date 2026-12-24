@@ -18,12 +18,25 @@ const requestInit = (signal, headers) => {
   }
   return init;
 };
+const toSearchParams = (params) => {
+  const searchParams = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (Array.isArray(value)) {
+      value.forEach((item, index) => {
+        searchParams.append(`${key}[${index}]`, item);
+      });
+    } else {
+      searchParams.append(key, value);
+    }
+  }
+  return searchParams;
+};
 const getJson = async (ajaxUrlKey, params, options) => {
   const url = resolveAjaxUrl(ajaxUrlKey);
   try {
     let request = new AjaxRequest(url);
     if (params !== void 0) {
-      request = request.withQueryArguments(params);
+      request = request.withQueryArguments(toSearchParams(params));
     }
     const response = await request.get(requestInit(options?.signal));
     return await response.resolve();

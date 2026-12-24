@@ -89,7 +89,16 @@ final readonly class OverviewViewStateFactory
                 $pageTsConfig,
                 $filterFileMetaData
             );
-            $missingAltTextUri = $this->buildFeatureUri(Feature::MISSING_ALT_TEXT, $pageId, $languageId);
+            // The link opens the view the count was taken from — this page,
+            // every record type, the default filters — not the list as the
+            // editor last filtered it, which shows another number.
+            $missingAltTextUri = $this->buildFeatureUri(Feature::MISSING_ALT_TEXT, $pageId, $languageId, [
+                'pageLevels' => 0,
+                'tableName' => '',
+                'filterFileMetaData' => (int)$filterFileMetaData,
+                'showDecorative' => 0,
+                'showAllReferences' => 0,
+            ]);
         }
 
         // The overview template reads the scan card state only when a scan id
@@ -204,7 +213,10 @@ final readonly class OverviewViewStateFactory
         $this->pageRenderer->addCssFile('EXT:mindfula11y/Resources/Public/Css/backend.css');
     }
 
-    private function buildFeatureUri(Feature $feature, int $pageId, int $languageId): string
+    /**
+     * @param array<string, int|string> $viewState Module data the feature should open with.
+     */
+    private function buildFeatureUri(Feature $feature, int $pageId, int $languageId, array $viewState = []): string
     {
         return (string)$this->backendUriBuilder->buildUriFromRoute(
             'mindfula11y_accessibility',
@@ -212,6 +224,7 @@ final readonly class OverviewViewStateFactory
                 'id' => $pageId,
                 'feature' => $feature->value,
                 'languageId' => $languageId,
+                ...$viewState,
             ]
         );
     }

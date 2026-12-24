@@ -111,8 +111,8 @@ final readonly class AddOverviewToPageModule
         // Register language labels for JavaScript
         $this->pageRenderer->addInlineLanguageLabelArray($this->moduleLabelService->getInlineLanguageLabels());
 
-        // Load the JavaScript modules; all styling lives in the components'
-        // shadow roots, so no global CSS file is needed here.
+        // Load the JavaScript modules; styling lives in the components'
+        // shadow roots, apart from the pre-upgrade guard they register.
         $this->framingService->allowFraming($viewState['previewUrl'], $pageTsConfig);
         $this->viewStateFactory->registerJavaScriptModules();
     }

@@ -33,8 +33,8 @@ use MindfulMarkup\MindfulA11y\Enum\HeadingType;
 /**
  * Abstract base class for all heading-related ViewHelpers in MindfulA11y.
  *
- * Provides shared logic for runtime cache, context, request handling, and database access.
- * All heading ViewHelpers should extend this class to ensure consistent behavior and dependency injection.
+ * Provides the shared heading-type resolution; records are read through
+ * HeadingRecordResolver.
  *
  * Template method: render() resolves the final HeadingType via resolveHeadingType()
  * (cascade: explicit `type` argument -> a related heading's type, via

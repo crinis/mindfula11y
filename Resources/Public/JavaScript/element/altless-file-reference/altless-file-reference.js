@@ -32,6 +32,8 @@ let AltlessFileReference = class extends LitElement {
     this.previewUrl = "";
     this.originalUrl = "";
     this.uid = 0;
+    this.fileName = "";
+    this.usedIn = "";
     this.recordEditLink = "";
     this.recordEditLinkLabel = "";
     this.decorativeEditable = false;
@@ -62,10 +64,15 @@ let AltlessFileReference = class extends LitElement {
     }
   }
   render() {
-    return html`<div class="surface card">
+    const named = this.fileName !== "";
+    return html`<div class="surface card" role=${named ? "group" : nothing} aria-label=${named ? this.fileName : nothing}>
             <div class="body">
                 ${this.renderPreview()}
                 <div class="content">
+                    ${named ? html`<p class="origin">
+                                  <span class="file">${this.fileName}</span>
+                                  ${this.usedIn === "" ? nothing : html`<span class="used-in">${this.usedIn}</span>`}
+                              </p>` : nothing}
                     ${this.renderEditor()} ${this.renderFallback()}
                     ${this.recordEditLink !== "" ? html`<p class="footer">
                                   <a class="edit" href=${this.recordEditLink}>${this.recordEditLinkLabel}</a>
@@ -265,6 +272,12 @@ __decorateClass([
 __decorateClass([
   property({ type: Number })
 ], AltlessFileReference.prototype, "uid", 2);
+__decorateClass([
+  property({ attribute: "file-name" })
+], AltlessFileReference.prototype, "fileName", 2);
+__decorateClass([
+  property({ attribute: "used-in" })
+], AltlessFileReference.prototype, "usedIn", 2);
 __decorateClass([
   property({ attribute: "record-edit-link" })
 ], AltlessFileReference.prototype, "recordEditLink", 2);

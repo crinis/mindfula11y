@@ -25,12 +25,11 @@ use TYPO3\CMS\Core\DataHandling\DataHandler;
 /**
  * Functional coverage of ScanStateDataHandlerGuard: the scan-state fields
  * (tx_mindfula11y_scanid / tx_mindfula11y_scanupdated) are internal scanner
- * state. Any external datamap write to them is silently stripped — the rest
- * of the record saves normally — while ScanCreationService's internal write
- * scope may persist them. The guard is an integrity gate, not a permission
- * gate: it applies to admins too, and the internal scope does NOT lift
- * core's own page permissions. Copies never inherit the state, and publishing
- * a workspace version never overwrites the live row's state.
+ * state. Any datamap write to them is silently stripped — the rest of the
+ * record saves normally; ScanCreationService writes the row directly. The
+ * guard is an integrity gate, not a permission gate: it applies to admins
+ * too. Copies never inherit the state, and publishing a workspace version
+ * never overwrites the live row's state.
  */
 final class ScanStateDataHandlerGuardTest extends AbstractAuthorizationTestCase
 {
@@ -67,8 +66,7 @@ final class ScanStateDataHandlerGuardTest extends AbstractAuthorizationTestCase
     }
 
     /**
-     * No admin bypass: state integrity does not depend on who writes. Every
-     * sanctioned write goes through the internal scope.
+     * No admin bypass: state integrity does not depend on who writes.
      */
     public function testAdminIsNotExemptFromStripping(): void
     {
@@ -127,54 +125,6 @@ final class ScanStateDataHandlerGuardTest extends AbstractAuthorizationTestCase
         $page = $this->fetchRow('pages', $newUid);
         self::assertSame('seeded-sub', (string)$page['subtitle'], 'fixture guard: TCAdefaults were applied to this record at all');
         self::assertSame('', (string)$page[ScanStateService::FIELD_SCAN_ID], 'a TSconfig default must not seed a scan id');
-    }
-
-    /**
-     * The sanctioned path (mirrors ScanCreationService::storeScanId): inside
-     * withInternalWriteScope() the same datamap persists.
-     */
-    public function testInternalWriteScopePersistsScanState(): void
-    {
-        $backendUser = $this->logInBackendUser(2);
-
-        $dataHandler = ScanStateDataHandlerGuard::withInternalWriteScope(
-            fn(): DataHandler => $this->runDataHandler([
-                'pages' => [
-                    10 => [
-                        ScanStateService::FIELD_SCAN_ID => 'service-issued',
-                    ],
-                ],
-            ], $backendUser)
-        );
-
-        self::assertSame('service-issued', $this->fetchRow('pages', 10)[ScanStateService::FIELD_SCAN_ID]);
-        self::assertSame([], $dataHandler->errorLog);
-    }
-
-    /**
-     * The internal scope only disarms the stripping — DataHandler's own page
-     * permission gate stays fully active. A scan-state write for a page the
-     * user may not edit is denied even inside the scope (the createAction
-     * authorization chain runs before ScanCreationService, and this pins
-     * that the guard cannot be leveraged to widen it).
-     */
-    public function testInternalWriteScopeDoesNotBypassCorePagePermissions(): void
-    {
-        $this->seedScanState(14, 'protected-scan', 1000);
-        $backendUser = $this->logInBackendUser(2);
-
-        $dataHandler = ScanStateDataHandlerGuard::withInternalWriteScope(
-            fn(): DataHandler => $this->runDataHandler([
-                'pages' => [
-                    14 => [
-                        ScanStateService::FIELD_SCAN_ID => 'smuggled',
-                    ],
-                ],
-            ], $backendUser)
-        );
-
-        self::assertSame('protected-scan', $this->fetchRow('pages', 14)[ScanStateService::FIELD_SCAN_ID], 'no-access page unchanged');
-        self::assertNotSame([], $dataHandler->errorLog, 'DataHandler denied the write itself');
     }
 
     /**

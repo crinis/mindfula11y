@@ -36,8 +36,9 @@ use TYPO3\CMS\Core\Utility\MathUtility;
  * ScanCreationService and by the live page row.
  *
  * Scans only run in the live workspace and are stored on the live row, and
- * the scan id is the authorization anchor for the stored scan. So: external
- * datamap writes are stripped, copies do not inherit the state, and
+ * the scan id is the authorization anchor for the stored scan. So: datamap
+ * writes are stripped (ScanCreationService writes the row directly), copies
+ * do not inherit the state, and
  * publishing a workspace version does not overwrite it with the copy the
  * version was created with.
  */
@@ -65,21 +66,9 @@ final class ScanStateDataHandlerGuard
      */
     private const PUBLISH_ACTIONS = ['publish', 'swap'];
 
-    private static int $internalWriteDepth = 0;
-
     public function __construct(
         private readonly ConnectionPool $connectionPool,
     ) {}
-
-    public static function withInternalWriteScope(callable $callback): mixed
-    {
-        self::$internalWriteDepth++;
-        try {
-            return $callback();
-        } finally {
-            self::$internalWriteDepth--;
-        }
-    }
 
     /**
      * @param mixed $incomingFieldArray
@@ -178,7 +167,7 @@ final class ScanStateDataHandlerGuard
      */
     private function stripScanStateFields(array &$fieldArray, string $table, int|string $id, DataHandler $dataHandler): void
     {
-        if ($table !== 'pages' || self::$internalWriteDepth > 0) {
+        if ($table !== 'pages') {
             return;
         }
 

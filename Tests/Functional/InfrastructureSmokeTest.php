@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace MindfulMarkup\MindfulA11y\Tests\Functional;
 
 use MindfulMarkup\MindfulA11y\Service\PermissionService;
+use MindfulMarkup\MindfulA11y\Service\ScanStateService;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
 /**
@@ -30,5 +31,20 @@ final class InfrastructureSmokeTest extends FunctionalTestCase
     public function testExtensionServicesAreWired(): void
     {
         self::assertInstanceOf(PermissionService::class, $this->get(PermissionService::class));
+    }
+
+    /**
+     * Every status request of an open scan view finds its page by the stored
+     * scan id — without an index that is a scan of the whole pages table,
+     * every few seconds per editor.
+     */
+    public function testTheScanIdLookupIsIndexed(): void
+    {
+        $indexedColumns = array_map(
+            static fn($index): array => $index->getColumns(),
+            $this->getConnectionPool()->getConnectionForTable('pages')->createSchemaManager()->listTableIndexes('pages'),
+        );
+
+        self::assertContains([ScanStateService::FIELD_SCAN_ID], $indexedColumns);
     }
 }

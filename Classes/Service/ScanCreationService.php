@@ -26,9 +26,8 @@ use MindfulMarkup\MindfulA11y\Domain\Model\CreateScanDemand;
 use MindfulMarkup\MindfulA11y\Enum\ScanMode;
 use MindfulMarkup\MindfulA11y\Exception\ScanApiRequestException;
 use MindfulMarkup\MindfulA11y\Exception\ScanCreationException;
-use MindfulMarkup\MindfulA11y\Hooks\ScanStateDataHandlerGuard;
-use TYPO3\CMS\Core\DataHandling\DataHandler;
-use TYPO3\CMS\Core\Utility\GeneralUtility;
+use TYPO3\CMS\Core\Database\Connection;
+use TYPO3\CMS\Core\Database\ConnectionPool;
 
 /**
  * Creates accessibility scans from validated, authorized demands.
@@ -37,7 +36,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
  * the URL list and scanner options, calling the scan API, and persisting the
  * returned scan id on the page record. Callers authorize first — this
  * service assumes the demand's signature, user, workspace, language, page
- * access, and TSconfig gates have been verified — except for the AI review's
+ * access (including edit access to the page: the scan id is written to its
+ * row), and TSconfig gates have been verified — except for the AI review's
  * scan-mode gate, which needs the URL list assembled here.
  */
 final readonly class ScanCreationService
@@ -47,6 +47,7 @@ final readonly class ScanCreationService
         private ModuleSettingsService $moduleSettingsService,
         private PagePreviewService $pagePreviewService,
         private SiteLanguageService $siteLanguageService,
+        private ConnectionPool $connectionPool,
     ) {}
 
     /**
@@ -127,6 +128,9 @@ final readonly class ScanCreationService
                 $aiAuditSkills,
             );
         } catch (ScanApiRequestException $exception) {
+            if ($exception->isUnreachable()) {
+                throw new ScanCreationException('scan.error.apiNotReachable', 503);
+            }
             // Surface the API's own explanation (e.g. "AI audit is not enabled
             // on this server.") so editors see an actionable message.
             $status = $exception->getStatusCode() >= 400 && $exception->getStatusCode() < 500 ? 400 : 500;
@@ -215,24 +219,25 @@ final readonly class ScanCreationService
     }
 
     /**
-     * Store the scan ID on the page record using DataHandler.
+     * Store the scan id on the page row — written directly, not through
+     * DataHandler: it is the scan feature's bookkeeping, and with
+     * `scan.autoCreate` it happens when an editor merely opens the page. A
+     * DataHandler save would count as an edit of the page (new `tstamp`,
+     * flushed caches, a history entry in the editor's name).
      */
     private function storeScanId(int $pageUid, string $scanId): bool
     {
-        $dataHandler = GeneralUtility::makeInstance(DataHandler::class);
-        ScanStateDataHandlerGuard::withInternalWriteScope(static function () use ($dataHandler, $pageUid, $scanId): void {
-            $dataHandler->start([
-                'pages' => [
-                    $pageUid => [
-                        ScanStateService::FIELD_SCAN_ID => $scanId,
-                        ScanStateService::FIELD_SCAN_UPDATED => time(),
-                    ]
-                ]
-            ], []);
-
-            $dataHandler->process_datamap();
-        });
-
-        return empty($dataHandler->errorLog);
+        return $this->connectionPool->getConnectionForTable('pages')->update(
+            'pages',
+            [
+                ScanStateService::FIELD_SCAN_ID => $scanId,
+                ScanStateService::FIELD_SCAN_UPDATED => time(),
+            ],
+            ['uid' => $pageUid],
+            [
+                ScanStateService::FIELD_SCAN_ID => Connection::PARAM_STR,
+                ScanStateService::FIELD_SCAN_UPDATED => Connection::PARAM_INT,
+            ],
+        ) === 1;
     }
 }

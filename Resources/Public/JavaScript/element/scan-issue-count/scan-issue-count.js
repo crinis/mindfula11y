@@ -130,7 +130,7 @@ let ScanIssueCount = class extends LitElement {
       }
       return {
         state: "danger",
-        text: errorView(this.controller.error, "mindfula11y.scan.error.loading").title,
+        text: errorView(this.controller.error, "mindfula11y.scan.error.getFailed").title,
         retry: this.controller.effectiveScanId() !== ""
       };
     }

@@ -47,7 +47,9 @@ final readonly class SiteLanguageService
     ) {}
 
     /**
-     * Get the language code by language UID and page ID.
+     * Get the language tag (BCP 47: "de", "pt-BR") by language UID and page
+     * ID — with the region the site configures, which a bare language code
+     * drops ("pt" for both Brazilian and European Portuguese).
      *
      * A page ID of 0 (root-level records such as sys_file_metadata) has no
      * site of its own; the code is then resolved from any site configuring
@@ -59,7 +61,7 @@ final readonly class SiteLanguageService
      * @param int $languageUid The UID of the language.
      * @param int $pageId The ID of the page, or 0 for root-level records.
      * 
-     * @return string The language code.
+     * @return string The language tag.
      * 
      * @throws SiteNotFoundException If the page belongs to no site.
      * @throws InvalidArgumentException If the page's site does not configure the language UID.
@@ -72,7 +74,7 @@ final readonly class SiteLanguageService
         $siteLanguage = $languageUid === -1
             ? $this->siteFinder->getSiteByPageId($pageId)->getDefaultLanguage()
             : $this->getSiteLanguage($pageId, $languageUid);
-        return $siteLanguage->getLocale()->getLanguageCode();
+        return $siteLanguage->getLocale()->getName();
     }
 
     /**
@@ -86,7 +88,7 @@ final readonly class SiteLanguageService
     {
         foreach ($this->siteFinder->getAllSites() as $site) {
             try {
-                return $site->getLanguageById($languageUid)->getLocale()->getLanguageCode();
+                return $site->getLanguageById($languageUid)->getLocale()->getName();
             } catch (\InvalidArgumentException) {
                 // language not present in this site, try next
             }
@@ -96,7 +98,7 @@ final readonly class SiteLanguageService
         $sites = $this->siteFinder->getAllSites();
         $firstSite = reset($sites);
 
-        return $firstSite !== false ? $firstSite->getDefaultLanguage()->getLocale()->getLanguageCode() : 'en';
+        return $firstSite !== false ? $firstSite->getDefaultLanguage()->getLocale()->getName() : 'en';
     }
 
     /**

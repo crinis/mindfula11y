@@ -126,11 +126,10 @@ function renderHints(data) {
   return nothing;
 }
 function renderActions(data, onTrigger, onCancel) {
-  const { demand, result, running, scanId, actionBusy, tab } = data;
+  const { demand, result, running, scanId, actionBusy, triggerBlocked, tab } = data;
   if (demand === null) {
     return nothing;
   }
-  const triggerBlocked = actionBusy || running || data.controllerState === "loading";
   const triggerKey = `mindfula11y.scan.${tab === "crawl" ? "crawl." : ""}${result !== null ? "refresh" : "start"}`;
   return html`<div class="actions">
         <button type="button" class="button" data-action="trigger" aria-disabled=${triggerBlocked ? "true" : nothing} @click=${onTrigger}>
@@ -171,7 +170,7 @@ function renderRequestError(data) {
   }
   if (data.controllerState === "error") {
     return html`<mindfula11y-notice state="danger">
-            ${renderNoticeBody({ title: lll("mindfula11y.scan.error.loading"), description: data.loadErrorDescription })}
+            ${renderNoticeBody(data.loadError)}
         </mindfula11y-notice>`;
   }
   return nothing;
@@ -180,12 +179,11 @@ function renderErrorActions(data, onReload) {
   if (data.controllerState !== "error") {
     return nothing;
   }
-  return html`<button type="button" class="button" @click=${onReload}>${lll("mindfula11y.scan.refresh")}</button>`;
+  return html`<button type="button" class="button" data-action="reload" @click=${onReload}>
+        ${lll("mindfula11y.scan.retry")}
+    </button>`;
 }
 function renderBody(data) {
-  if (data.actionError !== null) {
-    return nothing;
-  }
   const result = data.result;
   if (result === null) {
     if (data.controllerState === "loading" && data.scanId !== "") {

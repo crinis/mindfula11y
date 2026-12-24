@@ -60,7 +60,7 @@ final readonly class AltTextGeneratorService
      * Generate alternative text for a given image with the configured vision model.
      *
      * @param FileInterface $file The file object representing the image.
-     * @param string $languageCode The language code for the generated text (default is 'en').
+     * @param string $languageCode The language tag (BCP 47: "de", "pt-BR") of the generated text.
      * 
      * @return GeneratedAltText|null The generated alternative text or the model's
      *                               decorative verdict, or null if the request fails.
@@ -137,13 +137,13 @@ final readonly class AltTextGeneratorService
     /**
      * Build the system instructions for alt text generation.
      * 
-     * @param string $languageCode ISO language code for the output language.
+     * @param string $languageCode Language tag (BCP 47: "de", "pt-BR") of the output language.
      * 
      * @return string
      */
     private function buildInstructions(string $languageCode): string
     {
-        return 'You are an accessibility specialist generating WCAG 2.1 compliant alt text for web images. Respond in the language identified by this ISO language code: ' . $languageCode . '. Follow these rules strictly: (1) Describe the essential meaning and purpose of the image — not a literal catalogue of visual details. (2) Be concise, ideally under 125 characters. (3) Never begin with "image of", "photo of", "picture of", or equivalent phrases — screen readers already announce the element as an image. (4) If the image contains readable text, transcribe it verbatim. (5) If the image is purely decorative and conveys no meaningful information, answer with the single untranslated English word ' . self::DECORATIVE_VERDICT . ' and nothing else — never translate it, and add no quotes or punctuation, whatever the requested language. (6) Respond with only the alt text string — no surrounding quotes, no trailing punctuation, no explanations.';
+        return 'You are an accessibility specialist generating WCAG 2.1 compliant alt text for web images. Respond in the language identified by this language tag: ' . $languageCode . '. Follow these rules strictly: (1) Describe the essential meaning and purpose of the image — not a literal catalogue of visual details. (2) Be concise, ideally under 125 characters. (3) Never begin with "image of", "photo of", "picture of", or equivalent phrases — screen readers already announce the element as an image. (4) If the image contains readable text, transcribe it verbatim. (5) If the image is purely decorative and conveys no meaningful information, answer with the single untranslated English word ' . self::DECORATIVE_VERDICT . ' and nothing else — never translate it, and add no quotes or punctuation, whatever the requested language. (6) Respond with only the alt text string — no surrounding quotes, no trailing punctuation, no explanations.';
     }
 
     /**

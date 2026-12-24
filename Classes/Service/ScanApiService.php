@@ -216,7 +216,8 @@ final readonly class ScanApiService
      * @param array<string, mixed> $options Request options merged over the defaults; an explicit 'headers' entry wins per header name.
      * @param array<string, mixed> $logContext Context added to every log entry for this request.
      * @param array<mixed> $requestSecrets Credentials to redact from transport errors.
-     * @return ResponseInterface|null Null when unconfigured or on a network-level failure (both logged).
+     * @return ResponseInterface|null Null when unconfigured (logged).
+     * @throws ScanApiRequestException Unreachable (status 0) on a network-level failure (logged).
      */
     private function sendRequest(
         string $path,
@@ -246,7 +247,7 @@ final readonly class ScanApiService
             return $this->requestFactory->request($this->getApiBaseUrl() . $path, $method, $options);
         } catch (\Exception $e) {
             $this->logger->error($failureMessage, ['exception' => strtr($e->getMessage(), $this->secretReplacements($requestSecrets))] + $logContext);
-            return null;
+            throw new ScanApiRequestException(0);
         }
     }
 
@@ -369,8 +370,8 @@ final readonly class ScanApiService
      * @param bool $includeAiAudit Whether MindfulAPI should run an AI audit.
      * @param string[]|null $aiAuditSkills Null omits the list (all server-enabled skills); an empty list selects no
      *   skill and therefore requests no AI audit at all (MindfulAPI rejects an empty list).
-     * @return array|null The scan data or null on network/decode failure.
-     * @throws ScanApiRequestException When the API rejects the request (e.g. AI audit disabled server-side).
+     * @return array|null The scan data or null on a decode failure.
+     * @throws ScanApiRequestException When the API rejects the request (e.g. AI audit disabled server-side) or is unreachable.
      */
     public function createScan(
         array $urls,
@@ -447,8 +448,8 @@ final readonly class ScanApiService
      * Request cancellation of a running scan.
      *
      * @param string $scanId The scan ID.
-     * @return array|null The updated scan data or null on network/decode failure.
-     * @throws ScanApiRequestException When the API rejects the request (409 = scan already terminal).
+     * @return array|null The updated scan data or null on a decode failure.
+     * @throws ScanApiRequestException When the API rejects the request (409 = scan already terminal) or is unreachable.
      */
     public function cancelScan(string $scanId): ?array
     {
@@ -475,7 +476,8 @@ final readonly class ScanApiService
      *
      * @param string $scanId The scan ID.
      * @param string $format Either 'html' or 'pdf'.
-     * @return string|null Raw report body, or null on failure.
+     * @return string|null Raw report body, or null when the API refuses the report.
+     * @throws ScanApiRequestException When the API is unreachable.
      */
     public function getReport(string $scanId, string $format): ?string
     {
@@ -507,10 +509,11 @@ final readonly class ScanApiService
      *
      * @param string $scanId The scan ID.
      * @param string[] $pageUrls Optional page URL filter.
-     * @return array|null The scan or null on network/decode failure.
+     * @return array|null The scan or null on a failed request or a decode failure.
      * @throws ScanApiRequestException With status 404 when the scanner no longer knows the
-     *   scan (retention pruning) — a recoverable state distinct from a failed request —
-     *   and with status 429 (carrying Retry-After) when the scanner rate-limits the request.
+     *   scan (retention pruning) — a recoverable state distinct from a failed request —,
+     *   with status 429 (carrying Retry-After) when the scanner rate-limits the request,
+     *   and unreachable when it does not answer.
      */
     public function getScan(string $scanId, array $pageUrls = []): ?array
     {

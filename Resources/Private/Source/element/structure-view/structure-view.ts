@@ -30,6 +30,7 @@ import { impactState, renderSeverityChip, renderViewportBadges } from '../../lib
 import type { StructureError, StructureNodeBase } from '../../lib/structure/types.js';
 import type { RecordReference } from '../../lib/types.js';
 import { dispatch } from '../../lib/types.js';
+import { withQueryParams } from '../../lib/url.js';
 import { RecordApi } from '../../service/record-api.js';
 import { baseStyles } from '../../styles/base-styles.js';
 import chipStyles from '../../styles/chip.css.js';
@@ -355,9 +356,15 @@ export abstract class StructureView<T extends StructureNodeBase<T>> extends LitE
         return node.record !== null;
     }
 
-    /** Edit link to the record's FormEngine field. Callers narrow via {@link hasRecord} before calling. */
+    /**
+     * Edit link to the record's form, returning to this view when the form is
+     * closed. Callers narrow via {@link hasRecord} before calling.
+     */
     protected renderEditLink(node: T & { record: RecordReference }, label: string): TemplateResult {
-        return html`<a class="edit" data-control="edit" href=${node.record.editLink}>
+        const href = withQueryParams(node.record.editLink, {
+            returnUrl: window.location.pathname + window.location.search,
+        });
+        return html`<a class="edit" data-control="edit" href=${href}>
             <typo3-backend-icon identifier="actions-open" size="small"></typo3-backend-icon>
             <span class="sr-only">${lll(`${this.labelPrefix}.edit`)}: ${label}</span>
         </a>`;

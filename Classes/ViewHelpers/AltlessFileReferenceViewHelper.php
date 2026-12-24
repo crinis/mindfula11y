@@ -166,18 +166,26 @@ class AltlessFileReferenceViewHelper extends AbstractTagBasedViewHelper
 
         [$recordTableName, $recordColumnName, $recordUid] = $this->getRecordCoordinates($fileReference);
 
+        // The parent record names where the image is used, for every card.
+        $parentRecord = $recordTableName !== '' && $recordColumnName !== ''
+            ? BackendUtility::getRecordWSOL($recordTableName, $recordUid)
+            : null;
+        $this->tag->addAttribute('file-name', $fileReference->getOriginalResource()->getOriginalFile()->getName());
+        $usedIn = null !== $parentRecord ? $this->describeUse($recordTableName, $parentRecord) : null;
+        if (null !== $usedIn) {
+            $this->tag->addAttribute('used-in', $usedIn);
+        }
+
         // The reference first: the alternative text is saved to that row, so
         // its table and field grants and the permissions of the page it is
-        // stored on decide — a parent the user may edit is not enough. The
-        // parent is only fetched for a reference the user could edit at all.
-        $record = $recordTableName !== ''
-            && $recordColumnName !== ''
+        // stored on decide — a parent the user may edit is not enough.
+        $record = null !== $parentRecord
             && $this->permissionService->checkRecordEditAccess(
                 'sys_file_reference',
                 $fileReference->getOriginalResource()->getReferenceProperties(),
                 ['alternative'],
             )
-            ? BackendUtility::getRecordWSOL($recordTableName, $recordUid)
+            ? $parentRecord
             : null;
 
         if (
@@ -207,7 +215,11 @@ class AltlessFileReferenceViewHelper extends AbstractTagBasedViewHelper
                 'record-edit-link',
                 (string)$this->backendUriBuilder->buildUriFromRoute('record_edit', $editRouteParameters),
             );
-            $this->tag->addAttribute('record-edit-link-label', sprintf($this->getLanguageService()->sL(ModuleLabelService::LANGUAGE_FILE . 'altText.editRecord.label'), $recordTableName, $recordUid));
+            $this->tag->addAttribute('record-edit-link-label', sprintf(
+                $this->getLanguageService()->sL(ModuleLabelService::LANGUAGE_FILE . 'altText.editRecord.label'),
+                $this->getTableTitle($recordTableName),
+                BackendUtility::getRecordTitle($recordTableName, $record),
+            ));
             // Mirrors the DataHandler guard's own condition. The toggle itself
             // always needs its grant; the BLANKED_FIELDS grants are only
             // required to turn decorative ON, because only that direction
@@ -281,6 +293,50 @@ class AltlessFileReferenceViewHelper extends AbstractTagBasedViewHelper
         }
 
         return $this->tag->render();
+    }
+
+    /**
+     * Where the image is used, in words: the kind and title of the record
+     * holding it and — unless that record is a page itself or stored at the
+     * root — the page it is on.
+     *
+     * Null where the user may not read the record's page. The listing is
+     * scoped by the page the reference is stored on, which is the record's
+     * own page only as long as the data is consistent.
+     *
+     * @param array<string, mixed> $record The record holding the reference.
+     */
+    protected function describeUse(string $tableName, array $record): ?string
+    {
+        $languageService = $this->getLanguageService();
+        $tableTitle = $this->getTableTitle($tableName);
+        $recordTitle = BackendUtility::getRecordTitle($tableName, $record);
+        if ($tableName === 'pages') {
+            return $this->permissionService->checkPageReadAccess($record)
+                ? sprintf($languageService->sL(ModuleLabelService::LANGUAGE_FILE . 'altText.usedIn.record'), $tableTitle, $recordTitle)
+                : null;
+        }
+        if ((int)($record['pid'] ?? 0) <= 0) {
+            return sprintf($languageService->sL(ModuleLabelService::LANGUAGE_FILE . 'altText.usedIn.record'), $tableTitle, $recordTitle);
+        }
+        $page = BackendUtility::getRecordWSOL('pages', (int)$record['pid']);
+        if (!is_array($page) || !$this->permissionService->checkPageReadAccess($page)) {
+            return null;
+        }
+
+        return sprintf(
+            $languageService->sL(ModuleLabelService::LANGUAGE_FILE . 'altText.usedIn'),
+            $tableTitle,
+            $recordTitle,
+            BackendUtility::getRecordTitle('pages', $page),
+        );
+    }
+
+    protected function getTableTitle(string $tableName): string
+    {
+        $title = $this->getLanguageService()->sL((string)($GLOBALS['TCA'][$tableName]['ctrl']['title'] ?? ''));
+
+        return $title !== '' ? $title : $tableName;
     }
 
     /**

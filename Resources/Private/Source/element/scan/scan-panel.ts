@@ -56,14 +56,16 @@ export interface ScanPanelData {
     demand: CreateScanDemand | null;
     /** Whether the primary scan is in progress — gates both tabs' actions/hints, matching prior behavior. */
     running: boolean;
+    /** Whether the trigger must not create a scan right now (the host's click handler enforces the same). */
+    triggerBlocked: boolean;
     /** The effective scan id (`ScanSessionController.effectiveScanId()`). */
     scanId: string;
     controllerState: ScanSessionState;
     urlList: string[];
     actionBusy: boolean;
     actionError: ErrorView | null;
-    /** Description shown for a controller `'error'` state (fallback errorView already resolved by the host). */
-    loadErrorDescription: string;
+    /** What to show for a controller `'error'` state: the backend's message, else the generic load failure. */
+    loadError: ErrorView;
     aiAuditAvailable: boolean;
     aiAuditChecked: boolean;
     reportBaseUrl: string;
@@ -241,16 +243,11 @@ function renderActions(
     onTrigger: () => void,
     onCancel: () => void,
 ): TemplateResult | typeof nothing {
-    const { demand, result, running, scanId, actionBusy, tab } = data;
+    const { demand, result, running, scanId, actionBusy, triggerBlocked, tab } = data;
 
     if (demand === null) {
         return nothing;
     }
-    // Mirrors the host's trigger guard (Scan.isTriggerBlocked()): while the
-    // session still loads — the first getScan after a create, the initial
-    // load of a stored scan, an auto-create — `running` cannot know yet that
-    // a scan is under way, and a second create would orphan it.
-    const triggerBlocked = actionBusy || running || data.controllerState === 'loading';
 
     // A flat template string keeps the key legible; all
     // four resulting keys (scan.start/refresh, scan.crawl.start/refresh) exist in the XLF.
@@ -305,7 +302,7 @@ function renderRequestError(data: ScanPanelData): TemplateResult | typeof nothin
     }
     if (data.controllerState === 'error') {
         return html`<mindfula11y-notice state="danger">
-            ${renderNoticeBody({ title: lll('mindfula11y.scan.error.loading'), description: data.loadErrorDescription })}
+            ${renderNoticeBody(data.loadError)}
         </mindfula11y-notice>`;
     }
     return nothing;
@@ -316,15 +313,14 @@ function renderErrorActions(data: ScanPanelData, onReload: () => void): Template
     if (data.controllerState !== 'error') {
         return nothing;
     }
-    return html`<button type="button" class="button" @click=${onReload}>${lll('mindfula11y.scan.refresh')}</button>`;
+    return html`<button type="button" class="button" data-action="reload" @click=${onReload}>
+        ${lll('mindfula11y.scan.retry')}
+    </button>`;
 }
 
 function renderBody(data: ScanPanelData): TemplateResult | typeof nothing {
-    // A failed load keeps the last result in view below its error notice: a
-    // failing poll of a running scan must not take the results away.
-    if (data.actionError !== null) {
-        return nothing;
-    }
+    // A failed load or action keeps the last result in view below its error
+    // notice: neither takes the results away.
     const result = data.result;
     if (result === null) {
         if (data.controllerState === 'loading' && data.scanId !== '') {

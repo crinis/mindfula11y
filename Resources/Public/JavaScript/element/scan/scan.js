@@ -12,7 +12,7 @@ import { lll } from "@typo3/core/lit-helper.js";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { LiveAnnouncer } from "../../lib/live-announcer.js";
-import { isScanInProgress, ScanStatus, scanModeFor } from "../../lib/scan/types.js";
+import { ScanStatus, scanModeFor } from "../../lib/scan/types.js";
 import { renderImpactCountBadge, worstSeverity } from "../../lib/status-render.js";
 import { TabsController } from "../../lib/tabs.js";
 import { dispatch } from "../../lib/types.js";
@@ -116,16 +116,15 @@ let Scan = class extends LitElement {
     return (this.aiAuditScanModes ?? []).includes(mode);
   }
   isScanRunning() {
-    return this.controller.result !== null && isScanInProgress(this.controller.result.status);
+    return this.controller.scanInProgress;
   }
   /**
-   * Whether a trigger must not create a scan: an action is under way, the
-   * scan runs, or the session still loads — right after a create (before
-   * its first load answers), during the initial load of a stored scan and
-   * during an auto-create, `isScanRunning()` cannot know yet that a scan
-   * is under way. A second create would orphan the first, which keeps
-   * running (and, with the AI review, is billed). The trigger's
-   * `aria-disabled` in scan-panel mirrors this.
+   * Whether a trigger must not create a scan: an action is under way, a
+   * scan runs, or the session still loads — during the initial load of a
+   * stored scan and during an auto-create nothing is known yet about a
+   * scan under way. A second create would orphan the first, which keeps
+   * running (and, with the AI review, is billed). The panel renders the
+   * trigger's `aria-disabled` from the same value.
    */
   isTriggerBlocked() {
     return this.actionBusy || this.isScanRunning() || this.controller.state === "loading";
@@ -175,19 +174,17 @@ let Scan = class extends LitElement {
       result: this.tabResult(tab),
       demand: this.tabDemand(tab),
       running: this.isScanRunning(),
+      triggerBlocked: this.isTriggerBlocked(),
       scanId: this.effectiveScanId(),
       controllerState: this.controller.state,
       urlList: this.urlList ?? [],
       actionBusy: this.actionBusy,
       actionError: this.actionError,
-      loadErrorDescription: this.loadErrorDescription(),
+      loadError: errorView(this.controller.error, "mindfula11y.scan.error.getFailed"),
       aiAuditAvailable: this.aiAuditAvailableFor(tab),
       aiAuditChecked: this.isAiAuditChecked(),
       reportBaseUrl: this.reportBaseUrl
     };
-  }
-  loadErrorDescription() {
-    return errorView(this.controller.error, "mindfula11y.scan.error.getFailed").description;
   }
   async handleTrigger(tab) {
     const demand = this.tabDemand(tab);

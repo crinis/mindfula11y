@@ -117,9 +117,11 @@ final class SiteLanguageServiceTest extends AbstractAuthorizationTestCase
             ],
         ]);
 
-        self::assertSame('de', $this->subject()->getLanguageCode(-1, 10));
-        self::assertSame('de', $this->subject()->getLanguageCode(-1, 0), 'root-level records fall back the same way');
-        self::assertSame('fr', $this->subject()->getLanguageCode(1, 10));
+        // The whole language tag, region included: "pt" alone cannot tell
+        // Brazilian from European Portuguese.
+        self::assertSame('de-DE', $this->subject()->getLanguageCode(-1, 10));
+        self::assertSame('de-DE', $this->subject()->getLanguageCode(-1, 0), 'root-level records fall back the same way');
+        self::assertSame('fr-FR', $this->subject()->getLanguageCode(1, 10));
     }
 
     public function testAbsoluteSiteBaseYieldsAbsoluteLanguageBases(): void

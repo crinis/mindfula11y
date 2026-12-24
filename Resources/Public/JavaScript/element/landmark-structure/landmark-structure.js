@@ -51,7 +51,7 @@ let LandmarkStructure = class extends StructureView {
         </li>`;
   }
   renderRoleControl(node, label, editable) {
-    if (editable && node.record !== null) {
+    if (editable && node.record !== null && Object.keys(node.availableRoles).length > 0) {
       return this.renderValueSelect(node, {
         id: `role-${node.id}`,
         className: "role",

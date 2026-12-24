@@ -16,6 +16,14 @@
                 <target>Barrierefreiheit</target>
             </trans-unit>
 
+            <trans-unit id="overview.nothingToCheck" resname="overview.nothingToCheck">
+                <source>Nothing to check on this page</source>
+                <target>Auf dieser Seite gibt es nichts zu prüfen</target>
+            </trans-unit>
+            <trans-unit id="overview.nothingToCheck.description" resname="overview.nothingToCheck.description">
+                <source>None of the checks available to you has anything to show for this page. Headings and landmarks, for example, can only be checked on pages with a frontend view, not on folders.</source>
+                <target>Keine der Ihnen verfügbaren Prüfungen hat für diese Seite etwas anzuzeigen. Überschriften und Landmarken lassen sich zum Beispiel nur auf Seiten mit Frontend-Ansicht prüfen, nicht in Ordnern.</target>
+            </trans-unit>
             <trans-unit id="module.noPageSelected" resname="module.noPageSelected">
                 <source>
                     No page selected.
@@ -372,8 +380,16 @@
                 <target>Der KI-Dienst hat keinen Text geliefert. Tritt das wiederholt auf, API-Schlüssel, Modell und API-URL in der Erweiterungskonfiguration prüfen lassen.</target>
             </trans-unit>
             <trans-unit id="altText.editRecord.label" resname="altText.editRecord.label">
-                <source>Edit record [%1$s][%2$s].</source>
-                <target>Datensatz bearbeiten [%1$s][%2$s].</target>
+                <source>Edit %1$s "%2$s"</source>
+                <target>%1$s „%2$s“ bearbeiten</target>
+            </trans-unit>
+            <trans-unit id="altText.usedIn" resname="altText.usedIn">
+                <source>Used in %1$s "%2$s" on page "%3$s"</source>
+                <target>Verwendet in %1$s „%2$s“ auf der Seite „%3$s“</target>
+            </trans-unit>
+            <trans-unit id="altText.usedIn.record" resname="altText.usedIn.record">
+                <source>Used in %1$s "%2$s"</source>
+                <target>Verwendet in %1$s „%2$s“</target>
             </trans-unit>
             <trans-unit id="altText.altLabel" resname="altText.altLabel">
                 <source>Alternative text</source>
@@ -1145,14 +1161,6 @@
             <trans-unit id="scan.error.apiNotReachable.description" resname="scan.error.apiNotReachable.description">
                 <source>The accessibility scanner API could not be reached. Please check the API URL in the extension configuration or contact your administrator.</source>
                 <target>Die Barrierefreiheits-Scanner-API konnte nicht erreicht werden. Bitte überprüfen Sie die API-URL in der Erweiterungskonfiguration oder wenden Sie sich an Ihren Administrator.</target>
-            </trans-unit>
-            <trans-unit id="scan.status.apiReachable" resname="scan.status.apiReachable">
-                <source>Scanner API reachable</source>
-                <target>Scanner-API erreichbar</target>
-            </trans-unit>
-            <trans-unit id="scan.status.apiReachable.description" resname="scan.status.apiReachable.description">
-                <source>The accessibility scanner API is reachable and ready to use.</source>
-                <target>Die Barrierefreiheits-Scanner-API ist erreichbar und einsatzbereit.</target>
             </trans-unit>
             <trans-unit id="scan.error.createFailed" resname="scan.error.createFailed">
                 <source>Failed to create scan</source>

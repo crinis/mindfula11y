@@ -227,6 +227,51 @@ final class AccessibilityModuleControllerTest extends AbstractAuthorizationTestC
     }
 
     /**
+     * A folder has no frontend view to analyze and — here — no images: the
+     * Overview says so instead of rendering an empty page.
+     */
+    public function testOverviewOfAPageWithNothingToCheckSaysSo(): void
+    {
+        $this->getConnectionPool()->getConnectionForTable('pages')->update('pages', ['doktype' => 254], ['uid' => 18]);
+        $this->logInBackendUser(1);
+
+        $response = $this->mainAction($this->buildModuleRequest(18));
+
+        self::assertSame(200, $response->getStatusCode());
+        $response->getBody()->rewind();
+        self::assertStringContainsString('Nothing to check on this page', (string)$response->getBody());
+    }
+
+    /**
+     * Module data is GET-writable and stored per user as given: `tableName[]=x`
+     * stores an array. It reads as "all record types" — cast to a string it
+     * raised a warning on every later visit, a persistent error page where
+     * warnings are treated as exceptions.
+     */
+    public function testAnArrayAsRecordTypeFallsBackToAllRecordTypes(): void
+    {
+        $this->logInBackendUser(2);
+        $warnings = [];
+        set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        }, E_WARNING);
+
+        try {
+            $response = $this->mainAction($this->buildModuleRequest(10, [
+                'feature' => 'missingAltText',
+                'tableName' => ['x'],
+            ]));
+        } finally {
+            restore_error_handler();
+        }
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame([], $warnings);
+    }
+
+    /**
      * A table the user may not read answers with the error notice only: the
      * renderer's doc-header menus (page scope, record type, filter) would
      * otherwise frame a 403 with controls for a view that is not shown.

@@ -80,7 +80,31 @@ describe('LandmarkStructure', () => {
         expect([...(select?.options ?? [])].map((option) => option.value)).toEqual(['navigation', 'complementary']);
         expect(select?.value).toBe('navigation');
         expect(head(view, 'nav-1')?.querySelector('[data-locked]')).toBeNull();
-        expect(head(view, 'nav-1')?.querySelector('a[data-control="edit"]')?.getAttribute('href')).toBe('/edit/1');
+        expect(head(view, 'nav-1')?.querySelector('a[data-control="edit"]')?.getAttribute('href')).toContain(
+            '/edit/1?',
+        );
+    });
+
+    it('shows a locked role chip instead of an empty select when no roles are offered', async () => {
+        // The form engine may offer no items for the role field (a restricted
+        // or customised select); a select without options cannot be operated.
+        const view = await mount([makeNode('nav-1', { record: makeRecord(), availableRoles: {} })]);
+
+        expect(head(view, 'nav-1')?.querySelector('select')).toBeNull();
+        expect(head(view, 'nav-1')?.querySelector('[data-locked]')).not.toBeNull();
+    });
+
+    it('sends the editor back to this view when the record form is closed', async () => {
+        // Without a return URL "Close" in the record form lands in another
+        // module, and the editor has to find the page's structure again.
+        window.history.replaceState(null, '', '/typo3/module/web/mindfula11y?token=abc&id=5');
+        const view = await mount([makeNode('nav-1', { record: makeRecord() })]);
+
+        const href = head(view, 'nav-1')?.querySelector('a[data-control="edit"]')?.getAttribute('href') ?? '';
+
+        expect(new URL(href, window.location.origin).searchParams.get('returnUrl')).toBe(
+            '/typo3/module/web/mindfula11y?token=abc&id=5',
+        );
     });
 
     it.each([

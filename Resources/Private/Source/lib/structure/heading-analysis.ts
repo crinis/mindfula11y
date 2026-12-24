@@ -213,7 +213,9 @@ export const analyzeHeadings = (doc: Document, options: StructureAnalysisOptions
     const nodesByRelationId = new Map<string, HeadingNode>();
     const h1Count = headings.filter((heading) => levelOf(heading) === 1).length;
 
-    if (headings.length > 0 && h1Count === 0) {
+    // Also on a page without any heading: the page with the least structure
+    // must not be the one reported clean.
+    if (h1Count === 0) {
         collector.pageError(HEADING_ERROR_KEYS.missingH1, 'moderate');
     }
 

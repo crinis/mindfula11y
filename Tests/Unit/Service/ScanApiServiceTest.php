@@ -453,7 +453,12 @@ final class ScanApiServiceTest extends TestCase
         $logger = $this->recordingLogger();
         $scanner = new ScanApiService(new ExtensionSettings($configuration), $transport, $logger);
 
-        self::assertNull($scanner->createScan(['https://example.com'], scanOptions: ['basicAuth' => ['password' => 'test-pass']]));
+        try {
+            $scanner->createScan(['https://example.com'], scanOptions: ['basicAuth' => ['password' => 'test-pass']]);
+            self::fail('a scanner that does not answer must surface as unreachable');
+        } catch (\MindfulMarkup\MindfulA11y\Exception\ScanApiRequestException $exception) {
+            self::assertTrue($exception->isUnreachable());
+        }
         self::assertSame('Request rejected for [redacted] and [redacted]', $logger->records[0]['context']['exception']);
     }
 

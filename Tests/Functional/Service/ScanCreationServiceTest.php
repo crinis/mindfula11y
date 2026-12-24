@@ -21,12 +21,16 @@ use MindfulMarkup\MindfulA11y\Service\ModuleSettingsService;
 use MindfulMarkup\MindfulA11y\Service\PagePreviewService;
 use MindfulMarkup\MindfulA11y\Service\ScanApiService;
 use MindfulMarkup\MindfulA11y\Service\ScanCreationService;
+use MindfulMarkup\MindfulA11y\Service\ScanStateService;
 use MindfulMarkup\MindfulA11y\Service\SiteLanguageService;
 use MindfulMarkup\MindfulA11y\Tests\Functional\AbstractAuthorizationTestCase;
+use Psr\Http\Message\ResponseInterface;
 use Psr\Log\NullLogger;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
+use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Configuration\SiteWriter;
+use TYPO3\CMS\Core\Http\JsonResponse;
 use TYPO3\CMS\Core\Http\RequestFactory;
 
 /**
@@ -40,14 +44,18 @@ final class ScanCreationServiceTest extends AbstractAuthorizationTestCase
     /** @var list<array<string, mixed>> */
     private array $sentRequestOptions = [];
 
+    /** The scanner's answer to a request; without one it is unreachable. */
+    private ?ResponseInterface $scannerAnswer = null;
+
     private function subject(): ScanCreationService
     {
         $GLOBALS['TYPO3_CONF_VARS']['EXTENSIONS']['mindfula11y']['scannerApiUrl'] = 'https://scanner.invalid';
         $requestFactory = $this->createMock(RequestFactory::class);
         $requestFactory->method('request')->willReturnCallback(
-            function (string $uri, string $method, array $options): never {
+            function (string $uri, string $method, array $options): ResponseInterface {
                 $this->sentRequestOptions[] = $options;
-                throw new \RuntimeException('scanner unreachable in tests');
+
+                return $this->scannerAnswer ?? throw new \RuntimeException('scanner unreachable in tests');
             }
         );
 
@@ -60,6 +68,7 @@ final class ScanCreationServiceTest extends AbstractAuthorizationTestCase
             $this->get(ModuleSettingsService::class),
             $this->get(PagePreviewService::class),
             $this->get(SiteLanguageService::class),
+            $this->get(ConnectionPool::class),
         );
     }
 
@@ -436,5 +445,79 @@ final class ScanCreationServiceTest extends AbstractAuthorizationTestCase
         self::assertCount(1, $this->sentRequestOptions);
         $body = json_decode((string)$this->sentRequestOptions[0]['body'], true, flags: JSON_THROW_ON_ERROR);
         self::assertSame('https://example.com/editable', $body['url'] ?? null);
+    }
+
+    /**
+     * Storing the scan id is bookkeeping, not an edit of the page: with the
+     * shipped `scan.autoCreate = 1` it happens whenever an editor merely
+     * opens the page. It must not count as a change (`tstamp` feeds the
+     * sitemap's lastmod) or leave an entry in the page's history.
+     */
+    public function testStoringTheScanIdIsNotAnEditOfThePage(): void
+    {
+        $this->logInBackendUser(1);
+        $this->scannerAnswer = new JsonResponse(['id' => 'scan-1', 'status' => 'pending'], 201);
+        $before = $this->fetchRow('pages', 10);
+        $page = BackendUtility::getRecord('pages', 10);
+        self::assertIsArray($page);
+
+        $result = $this->subject()->create(
+            new CreateScanDemand(
+                userId: 1,
+                pageId: 10,
+                previewUrl: 'https://example.com/page',
+                languageId: 0,
+                workspaceId: 0,
+                pageRecordSnapshot: str_repeat('a', 64),
+            ),
+            $page,
+            [],
+            false,
+            null,
+        );
+
+        self::assertSame(['scanId' => 'scan-1', 'status' => 'pending'], $result);
+        $after = $this->fetchRow('pages', 10);
+        self::assertSame('scan-1', $after[ScanStateService::FIELD_SCAN_ID]);
+        self::assertGreaterThan(0, (int)$after[ScanStateService::FIELD_SCAN_UPDATED]);
+        self::assertSame($before['tstamp'], $after['tstamp'], 'the page does not count as changed');
+        self::assertSame(
+            0,
+            $this->getConnectionPool()->getConnectionForTable('sys_history')->count('*', 'sys_history', ['tablename' => 'pages', 'recuid' => 10]),
+            'no history entry in the editor\'s name',
+        );
+    }
+
+    /**
+     * A scanner that does not answer at all is reported as unreachable — the
+     * message names the cause an administrator can act on — and not like a
+     * request the scanner refused.
+     */
+    public function testAnUnreachableScannerIsReportedAsSuch(): void
+    {
+        $this->logInBackendUser(1);
+        $page = BackendUtility::getRecord('pages', 10);
+        self::assertIsArray($page);
+
+        try {
+            $this->subject()->create(
+                new CreateScanDemand(
+                    userId: 1,
+                    pageId: 10,
+                    previewUrl: 'https://example.com/page',
+                    languageId: 0,
+                    workspaceId: 0,
+                    pageRecordSnapshot: str_repeat('a', 64),
+                ),
+                $page,
+                [],
+                false,
+                null,
+            );
+            self::fail('the scan cannot be created');
+        } catch (ScanCreationException $exception) {
+            self::assertSame('scan.error.apiNotReachable', $exception->labelKey);
+            self::assertSame(503, $exception->statusCode);
+        }
     }
 }

@@ -14,6 +14,8 @@ declare(strict_types=1);
 namespace MindfulMarkup\MindfulA11y\Tests\Functional\Service;
 
 use MindfulMarkup\MindfulA11y\Domain\Model\AltlessFileReference;
+use MindfulMarkup\MindfulA11y\Domain\Model\AltlessFileReferenceTable;
+use MindfulMarkup\MindfulA11y\Domain\Repository\AltlessFileReferenceRepository;
 use MindfulMarkup\MindfulA11y\Service\AltTextFinderService;
 use MindfulMarkup\MindfulA11y\Tests\Functional\AbstractAuthorizationTestCase;
 
@@ -45,6 +47,27 @@ final class AltTextFinderTableScopeTest extends AbstractAuthorizationTestCase
     private function subject(): AltTextFinderService
     {
         return $this->get(AltTextFinderService::class);
+    }
+
+    /**
+     * "All subpages" on a large site: the page ids of the tree go into the
+     * query once per table. Bound as parameters they exceeded the database's
+     * placeholder limit (65,535 on MySQL/MariaDB, 32,766 on SQLite) and the
+     * whole list failed with a database error.
+     */
+    public function testAPageTreeLargerThanThePlaceholderLimitIsStillQueried(): void
+    {
+        $this->logInBackendUser(1);
+        $table = new AltlessFileReferenceTable('tt_content', ['image', 'assets', 'media'], [], range(1, 40000));
+
+        $count = $this->get(AltlessFileReferenceRepository::class)->countForTables(
+            [$table, new AltlessFileReferenceTable('pages', ['media'], [], range(1, 40000))],
+            0,
+            0,
+            static fn(): bool => true,
+        );
+
+        self::assertGreaterThan(0, $count, 'the references of pages 10 and 20 are among the 40,000 page ids');
     }
 
     public function testUserWithoutQualifyingTablesGetsNothing(): void

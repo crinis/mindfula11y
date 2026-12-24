@@ -413,6 +413,25 @@ final class HeadingViewHelperTest extends FunctionalTestCase
         self::assertSame('<h4>Child</h4>', $output);
     }
 
+    #[Test]
+    public function recordFallbackOfARecordWithoutAStoredTypeMatchesTheRegisteredRelation(): void
+    {
+        // The element's own heading renders the default h2 and registers it,
+        // so a descendant resolved through the registry is an h3. Resolved
+        // through the record arguments instead — the uncached plugin on a
+        // cached page — it must not flip to h2.
+        $registered = $this->render(
+            '<mindfula11y:heading relationId="element" recordUid="803">Parent</mindfula11y:heading>'
+            . '<mindfula11y:heading.descendant ancestorId="element" recordUid="803">Child</mindfula11y:heading.descendant>',
+        );
+        $fromRecord = $this->render(
+            '<mindfula11y:heading.descendant ancestorId="not-rendered-in-this-pass-either" recordUid="803">Child</mindfula11y:heading.descendant>',
+        );
+
+        self::assertStringContainsString('<h3>Child</h3>', $registered);
+        self::assertSame('<h3>Child</h3>', $fromRecord);
+    }
+
     private function analysisRequestRenderingContentElement(int $uid, string $table = 'tt_content', array $rowOverrides = []): ServerRequestInterface
     {
         $request = $this->requestRenderingContentElement($uid, $table);
@@ -440,6 +459,12 @@ final class HeadingViewHelperTest extends FunctionalTestCase
         self::assertStringContainsString(
             'data-mindfula11y-ancestor-uid="801"',
             $this->render($markup, $this->analysisRequestRenderingContentElement(800, 'tt_content', ['_LOCALIZED_UID' => 801])),
+        );
+        // TYPO3 14's record rendering (`f:render.record`, `f:cObject data="{record}"`)
+        // carries it among the computed properties instead.
+        self::assertStringContainsString(
+            'data-mindfula11y-ancestor-uid="801"',
+            $this->render($markup, $this->analysisRequestRenderingContentElement(800, 'tt_content', ['_computed' => ['localizedUid' => 801]])),
         );
         self::assertSame(
             '<h2>Child</h2>',

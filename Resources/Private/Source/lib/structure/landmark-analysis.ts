@@ -234,11 +234,12 @@ export const analyzeLandmarks = (doc: Document, options: StructureAnalysisOption
 
     const collector = createErrorCollector(viewport);
 
-    if (flat.length > 0) {
-        if (!flat.some((node) => node.role === 'main')) {
-            collector.pageError(ERROR_KEYS.missingMain, 'moderate');
-        }
+    // Also on a page without any landmark, like the missing h1.
+    if (!flat.some((node) => node.role === 'main')) {
+        collector.pageError(ERROR_KEYS.missingMain, 'moderate');
+    }
 
+    if (flat.length > 0) {
         // Singleton roles: at most one exposed instance per page, and never
         // nested inside another landmark. Native header/footer inside
         // sectioning content never reach these checks: they carry no landmark

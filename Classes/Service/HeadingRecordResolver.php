@@ -34,9 +34,8 @@ use TYPO3\CMS\Core\Domain\Repository\PageRepository;
  * The primary consumer is a structure-analysis request: the auth middleware
  * (StructureAnalysisAuthenticationMiddleware) sets a WorkspaceAspect(N) on the
  * shared Context before page rendering, so a backend editor previewing workspace N
- * must see their workspace heading types, not the live ones. The previous plain
- * QueryBuilder fetch in AbstractHeadingViewHelper::getCachedRecord() read the LIVE
- * row and therefore leaked live heading types into a workspace preview.
+ * must see their workspace heading types, not the live ones — a plain
+ * QueryBuilder fetch would read the LIVE row.
  *
  * Workspace overlay
  * -----------------
@@ -75,8 +74,8 @@ use TYPO3\CMS\Core\Domain\Repository\PageRepository;
  * Results are cached for the request lifetime in the injected runtime cache. The
  * cache key includes the table, uid, requested column, workspace id and language
  * id so a workspace preview and a live render (or two language subrequests) in the
- * same process cannot cross-contaminate. Negative results are cached too (finding
- * (c)): a stored `false` sentinel is used instead of `null` because the runtime
+ * same process cannot cross-contaminate. Negative results are cached too: a
+ * stored `false` sentinel is used instead of `null` because the runtime
  * cache's TransientMemoryBackend answers `has()` via `isset()`, which reports a
  * stored `null` as absent and would re-query on every ViewHelper instance.
  */

@@ -57,12 +57,32 @@ const requestInit = (signal: AbortSignal | undefined, headers?: Record<string, s
 };
 
 /**
+ * Query arguments as ready-made URLSearchParams, a list as the bracketed
+ * `key[0]=…&key[1]=…` form PHP's query parsing understands.
+ *
+ * Built here, not by `AjaxRequest.withQueryArguments()` from an object:
+ * TYPO3 13 runs that through `decodeURI()`, which strips one level of
+ * percent-encoding from the values (`/caf%C3%A9` arrives as `/café`).
+ */
+const toSearchParams = (params: Record<string, string | string[]>): URLSearchParams => {
+    const searchParams = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+        if (Array.isArray(value)) {
+            value.forEach((item, index) => {
+                searchParams.append(`${key}[${index}]`, item);
+            });
+        } else {
+            searchParams.append(key, value);
+        }
+    }
+    return searchParams;
+};
+
+/**
  * GETs a registered AJAX route and resolves its JSON body.
  *
  * `params` accepts array values for repeated query keys (e.g.
- * `pageUrls: string[]`) — `AjaxRequest.withQueryArguments` flattens them into
- * the bracketed `key[0]=…&key[1]=…` form TYPO3's own query-param parsing on
- * the PHP side understands.
+ * `pageUrls: string[]`).
  *
  * On failure throws `await toRequestError(error)` uniformly, so callers can
  * rely on `RequestError` whenever the backend sent its structured error body.
@@ -76,7 +96,7 @@ export const getJson = async <T>(
     try {
         let request = new AjaxRequest(url);
         if (params !== undefined) {
-            request = request.withQueryArguments(params);
+            request = request.withQueryArguments(toSearchParams(params));
         }
         const response = await request.get(requestInit(options?.signal));
         return await response.resolve<T>();
