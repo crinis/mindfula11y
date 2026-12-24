@@ -70,6 +70,10 @@ It preserves existing choices and leaves unknown levels for manual review.
   `mod.mindfula11y_accessibility.scan.aiAudit.scanModes` and in MindfulAPI if it restricts
   modes. Move both legacy Basic Auth settings together when adopting
   [site-level credentials](#scanning-pages-behind-http-basic-authentication).
+- **AI alternative text.** Generation now calls `/v1/chat/completions`; allow that path where
+  outgoing requests are filtered, and for a restricted OpenAI API key that was limited to the
+  Responses API. Check `openAIChatModel`: OpenAI has shut down `gpt-5-mini`
+  and `gpt-5-nano`. See [AI service for alternative text](#ai-service-for-alternative-text).
 - **Custom code.** If another extension calls the backend AJAX routes, orders middleware,
   imports JavaScript clients or uses PHP services directly, review the
   [integration changes](../Developers/Index.md#updating-custom-integrations-from-0120).
@@ -85,8 +89,8 @@ It preserves existing choices and leaves unknown levels for manual review.
    [permissions checklist](#permissions-checklist).
 3. **Page TSconfig:** the structure checks and Missing alternative text are on by default. Switch
    features off per page tree where they are not wanted.
-4. **Optional:** configure OpenAI for AI alternative text, and the
-   [scanner](#scanner-integration).
+4. **Optional:** configure the [AI service for alternative text](#ai-service-for-alternative-text),
+   and the [scanner](#scanner-integration).
 5. **Optional:** enable the
    [validation-error page-title prefix](#validation-error-page-title-prefix).
 
@@ -94,13 +98,14 @@ It preserves existing choices and leaves unknown levels for manual review.
 
 Configure in **Admin Tools > Settings > Extension Configuration**.
 
-![TYPO3 extension configuration screen for Mindful A11y showing OpenAI settings and scanner API URL/token settings](../Images/integrators-extension-settings.png)
+![TYPO3 extension configuration screen for Mindful A11y showing AI service settings and scanner API URL/token settings](../Images/integrators-extension-settings.png)
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| `openAIApiKey` | _(empty)_ | API key for AI alt text generation. Empty disables generation. |
-| `openAIChatModel` | `gpt-5.4-mini` | Generation model: `gpt-5.4-mini`, `gpt-5.4-nano`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5.1`, `gpt-5.2`. |
-| `openAIChatImageDetail` | `auto` | Image analysis depth (`auto`, `low`, `high`) — quality vs. cost. |
+| `openAIApiKey` | _(empty)_ | API key of the AI service for alt text generation. Empty disables generation. |
+| `openAIApiUrl` | `https://api.openai.com/v1` | Base URL of the AI service: OpenAI, or any [OpenAI-compatible service](#ai-service-for-alternative-text). Empty disables generation. |
+| `openAIChatModel` | `gpt-5.4-mini` | Model ID as the service names it (free text). The model must accept image input. |
+| `openAIChatImageDetail` | `auto` | OpenAI's image analysis depth (`auto`, `low`, `high`) — quality vs. cost. Other services may ignore it. |
 | `disableAltTextGeneration` | `0` | Turns AI generation off globally; manual alt editing stays. |
 | `scannerApiUrl` | _(empty)_ | Scanner base URL: protocol, host, optional port, no path. E.g. `http://localhost:3000` (MindfulAPI Docker default) or `https://scanner.example.com`. Empty disables the scanner. |
 | `scannerApiToken` | _(empty)_ | Bearer token for the scanner API, if enabled there. |
@@ -119,6 +124,45 @@ $GLOBALS['TYPO3_CONF_VARS']['EXTENSIONS']['mindfula11y']['scannerApiToken'] = ge
 
 `additional.php` loads after `settings.php`, so these values win at runtime. The Settings UI
 still shows and saves the `settings.php` values; it does not reflect the override.
+
+### AI service for alternative text
+
+**Generate** uploads the image to an AI service and asks it for an alternative text. The request
+is a plain OpenAI Chat Completions call (`POST <openAIApiUrl>/chat/completions` with the image as
+a base64 data URL), so OpenAI and every service offering that API with image input can be used.
+Set `openAIApiUrl` to the service's base URL without the `/chat/completions` path, `openAIApiKey`
+to its key and `openAIChatModel` to one of its image-capable models:
+
+| Service | `openAIApiUrl` |
+| --- | --- |
+| OpenAI (default) | `https://api.openai.com/v1` |
+| Azure OpenAI | `https://<resource>.openai.azure.com/openai/v1` |
+| Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` |
+| Anthropic Claude | `https://api.anthropic.com/v1` |
+| Mistral | `https://api.mistral.ai/v1` |
+| Ollama (self-hosted) | `http://<host>:11434/v1` |
+
+These are the base URLs each provider documents for its OpenAI-compatible endpoint; other
+services and gateways offering the same API work the same way.
+
+- **Model:** `openAIChatModel` is sent as entered. Providers retire models on their own
+  schedule, so check the provider's model list when generation starts failing. The model must
+  answer with plain text; one that answers in content parts is not supported.
+- **URL:** an empty `openAIApiUrl` disables generation instead of falling back to OpenAI, so an
+  unset environment variable never sends images to a service you did not choose. Use `https://`
+  for every service outside your own network: over `http://` the key and the image travel
+  unencrypted.
+- **Key:** sent as `Authorization: Bearer <openAIApiKey>`. An empty key disables generation, so
+  enter any value for a service that needs none, such as a local Ollama.
+- **Data protection:** the image leaves the TYPO3 server for the configured service. Choose a
+  service — a regional deployment or a self-hosted model — that matches your requirements.
+- **Image formats:** Generate is offered for `jpg`, `jpeg`, `png`, `webp` and `gif` files up to
+  20 MB. A service that does not accept a format or size refuses the request; the editor sees an
+  error and the refusal is logged.
+- **Anthropic** describes its OpenAI-compatible endpoint as meant for testing and comparison
+  rather than long-term production use.
+
+A failed generation is written to the TYPO3 log as a warning with the model and the error.
 
 ## Page TSconfig
 

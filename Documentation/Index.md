@@ -35,6 +35,6 @@ Mindful A11y brings accessibility checks and fixes directly into the TYPO3 backe
 - PHP `8.2` to `8.4`
 - Optional: [MindfulAPI](https://github.com/crinis/mindfulapi) **v0.7.0 or later** for the scanner
   (**v0.7.1 or later** for its AI review; see
-  [Scanner integration](Integrators/Index.md#scanner-integration)), an OpenAI API key for AI
-  alternative text, and `typo3/cms-form` for the validation-error title prefix (enable it with
+  [Scanner integration](Integrators/Index.md#scanner-integration)), an API key for OpenAI or an
+  OpenAI-compatible AI service for AI alternative text, and `typo3/cms-form` for the validation-error title prefix (enable it with
   `enableValidationErrorTitlePrefix` in the extension configuration)

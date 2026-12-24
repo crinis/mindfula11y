@@ -47,10 +47,7 @@ final class AltTextGeneratorServiceTest extends TestCase
 
         $stream = $this->createMock(StreamInterface::class);
         $stream->method('getContents')->willReturn(json_encode([
-            'output' => [[
-                'type' => 'message',
-                'content' => [['type' => 'output_text', 'text' => 'Generated alt']],
-            ]],
+            'choices' => [['message' => ['role' => 'assistant', 'content' => 'Generated alt']]],
         ], JSON_THROW_ON_ERROR));
         $response = $this->createMock(ResponseInterface::class);
         $response->method('getBody')->willReturn($stream);
@@ -74,8 +71,56 @@ final class AltTextGeneratorServiceTest extends TestCase
         );
 
         self::assertSame('Generated alt', $service->generate($file)?->altText);
-        $requestBody = json_decode((string)($capturedOptions['body'] ?? ''), true);
-        self::assertSame('auto', $requestBody['input'][0]['content'][0]['detail'] ?? null);
+        // The default detail "auto" is left to the service: nothing is sent for it.
+        self::assertSame(['url' => 'data:image/png;base64,' . base64_encode('image-bytes')], $this->imagePartOf($capturedOptions['body'] ?? '')['image_url'] ?? null);
+    }
+
+    #[Test]
+    public function imageIsSentAsADataUrlTogetherWithAShortTextRequest(): void
+    {
+        // The portable Chat Completions image shape: an `image_url` part
+        // holding a base64 data URL, next to a text part — the form every
+        // provider's vision documentation uses.
+        $capturedBody = null;
+        $this->serviceAnswering('A red door', $capturedBody)->generate($this->imageFile());
+
+        $messages = json_decode((string)$capturedBody, true)['messages'] ?? [];
+        self::assertSame(['system', 'user'], array_column($messages, 'role'));
+        self::assertSame(['image_url', 'text'], array_column($messages[1]['content'], 'type'));
+        self::assertSame('data:image/png;base64,' . base64_encode('image-bytes'), $messages[1]['content'][0]['image_url']['url'] ?? null);
+        self::assertNotSame('', trim((string)($messages[1]['content'][1]['text'] ?? '')));
+    }
+
+    /**
+     * @return array<string, array{string, ?string}>
+     */
+    public static function imageDetailProvider(): array
+    {
+        return [
+            'low' => ['low', 'low'],
+            'high' => ['high', 'high'],
+            // OpenAI's own default, and a parameter other services need not know.
+            'auto is left to the service' => ['auto', null],
+            'an unknown value is not passed on' => ['', null],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('imageDetailProvider')]
+    public function onlyAChosenImageDetailIsSentWithTheImage(string $configuredDetail, ?string $sentDetail): void
+    {
+        $capturedBody = null;
+        $this->serviceAnswering('A red door', $capturedBody, ['openAIChatImageDetail' => $configuredDetail])->generate($this->imageFile());
+
+        self::assertSame($sentDetail, $this->imagePartOf($capturedBody)['image_url']['detail'] ?? null);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function imagePartOf(mixed $requestBody): array
+    {
+        return json_decode((string)$requestBody, true)['messages'][1]['content'][0] ?? [];
     }
 
     /**
@@ -153,23 +198,21 @@ final class AltTextGeneratorServiceTest extends TestCase
 
         $service->generate($this->imageFile(), 'de');
 
-        $instructions = (string)(json_decode((string)$capturedBody, true)['instructions'] ?? '');
+        $instructions = (string)(json_decode((string)$capturedBody, true)['messages'][0]['content'] ?? '');
         self::assertStringContainsString('DECORATIVE', $instructions);
         self::assertStringNotContainsString('DECORATIVE.', $instructions);
         self::assertStringContainsString('untranslated', $instructions);
     }
 
-    private function serviceAnswering(string $outputText, ?string &$capturedBody = null): AltTextGeneratorService
+    /** @param array<string, string> $configuration */
+    private function serviceAnswering(string $outputText, ?string &$capturedBody = null, array $configuration = []): AltTextGeneratorService
     {
         $extensionConfiguration = $this->createMock(ExtensionConfiguration::class);
-        $extensionConfiguration->method('get')->willReturn([]);
+        $extensionConfiguration->method('get')->willReturn($configuration);
 
         $stream = $this->createMock(StreamInterface::class);
         $stream->method('getContents')->willReturn(json_encode([
-            'output' => [[
-                'type' => 'message',
-                'content' => [['type' => 'output_text', 'text' => $outputText]],
-            ]],
+            'choices' => [['message' => ['role' => 'assistant', 'content' => $outputText]]],
         ], JSON_THROW_ON_ERROR));
         $response = $this->createMock(ResponseInterface::class);
         $response->method('getBody')->willReturn($stream);

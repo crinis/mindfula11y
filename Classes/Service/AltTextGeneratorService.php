@@ -39,9 +39,7 @@ final readonly class AltTextGeneratorService
      *
      * getContents() loads the whole file into memory and base64 inflates it by
      * a further ~4/3, so an unbounded file turns one authorized generation into
-     * a memory-exhaustion risk. OpenAI rejects images past this size anyway, so
-     * checking up front replaces a guaranteed round-trip failure with an
-     * immediate, logged one.
+     * a memory-exhaustion risk; checking up front fails immediately and logged.
      */
     private const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
@@ -59,10 +57,8 @@ final readonly class AltTextGeneratorService
     ) {}
 
     /**
-     * Generate alternative text for a given image using an OpenAI GPT-5 vision model.
-     * 
-     * Uses the Responses API (/v1/responses) which is required for all supported models.
-     * 
+     * Generate alternative text for a given image with the configured vision model.
+     *
      * @param FileInterface $file The file object representing the image.
      * @param string $languageCode The language code for the generated text (default is 'en').
      * 
@@ -97,17 +93,22 @@ final readonly class AltTextGeneratorService
             return null;
         }
 
+        $image = ['url' => $imageUrl];
+        $detail = $this->openAIService->getChatImageDetail();
+        if (in_array($detail, ['low', 'high'], true)) {
+            // An OpenAI parameter other services need not know: sent only
+            // when chosen, "auto" being OpenAI's own default.
+            $image['detail'] = $detail;
+        }
+
         $answer = $this->openAIService->respond(
             $this->buildInstructions($languageCode),
             [
                 [
                     'role' => 'user',
                     'content' => [
-                        [
-                            'type' => 'input_image',
-                            'image_url' => $imageUrl,
-                            'detail' => $this->openAIService->getChatImageDetail(),
-                        ],
+                        ['type' => 'image_url', 'image_url' => $image],
+                        ['type' => 'text', 'text' => 'Write the alternative text for this image.'],
                     ],
                 ],
             ]

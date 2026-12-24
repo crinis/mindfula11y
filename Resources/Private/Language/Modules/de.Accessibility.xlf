@@ -364,12 +364,12 @@
                 </target>
             </trans-unit>
             <trans-unit id="altText.generate.error.openAIConnection" resname="altText.generate.error.openAIConnection">
-                <source>OpenAI connection error</source>
-                <target>OpenAI-Verbindungsfehler</target>
+                <source>AI service error</source>
+                <target>Fehler des KI-Dienstes</target>
             </trans-unit>
             <trans-unit id="altText.generate.error.openAIConnection.description" resname="altText.generate.error.openAIConnection.description">
-                <source>Could not connect to OpenAI. Is the API key valid?</source>
-                <target>Die Verbindung zu OpenAI konnte nicht hergestellt werden. Ist der API-Schlüssel gültig?</target>
+                <source>The AI service returned no text. If this keeps happening, have the API key, model and API URL in the extension configuration checked.</source>
+                <target>Der KI-Dienst hat keinen Text geliefert. Tritt das wiederholt auf, API-Schlüssel, Modell und API-URL in der Erweiterungskonfiguration prüfen lassen.</target>
             </trans-unit>
             <trans-unit id="altText.editRecord.label" resname="altText.editRecord.label">
                 <source>Edit record [%1$s][%2$s].</source>

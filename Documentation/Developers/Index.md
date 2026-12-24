@@ -542,3 +542,4 @@ When the factory returns a demand, call `DemandSignatureService::serialize()` be
 passing it to the browser. The signature is bound to the acting user and expires after
 15 minutes. An editor with an expired request must save any work and reload to obtain a
 fresh demand.
+| `OpenAIService::respond()` | Pass Chat Completions messages: an image is `['type' => 'image_url', 'image_url' => ['url' => …]]`, not a Responses API `input_image` item. |

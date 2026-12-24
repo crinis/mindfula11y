@@ -241,10 +241,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
                     200,
                     ['Content-Type' => 'application/json'],
                     json_encode([
-                        'output' => [[
-                            'type' => 'message',
-                            'content' => [['type' => 'output_text', 'text' => $modelAnswer]],
-                        ]],
+                        'choices' => [['message' => ['role' => 'assistant', 'content' => $modelAnswer]]],
                     ], JSON_THROW_ON_ERROR),
                 ));
         $this->logInBackendUser(2);
@@ -993,7 +990,7 @@ final class AltTextAjaxControllerTest extends AbstractAuthorizationTestCase
         $GLOBALS['TYPO3_CONF_VARS']['HTTP']['handler']['mindfula11y-offline'] =
             static function (callable $handler) use (&$instructions): callable {
                 return static function (RequestInterface $request) use (&$instructions): PromiseInterface {
-                    $instructions[] = (string)(json_decode((string)$request->getBody(), true)['instructions'] ?? '');
+                    $instructions[] = (string)(json_decode((string)$request->getBody(), true)['messages'][0]['content'] ?? '');
 
                     return Create::rejectionFor(new ConnectException('Offline functional test instance', $request));
                 };

@@ -292,11 +292,11 @@
             </trans-unit>
             <trans-unit id="altText.generate.error.openAIConnection"
                 resname="altText.generate.error.openAIConnection">
-                <source>OpenAI connection error</source>
+                <source>AI service error</source>
             </trans-unit>
             <trans-unit id="altText.generate.error.openAIConnection.description"
                 resname="altText.generate.error.openAIConnection.description">
-                <source>Could not connect to OpenAI. Is the API key valid?</source>
+                <source>The AI service returned no text. If this keeps happening, have the API key, model and API URL in the extension configuration checked.</source>
             </trans-unit>
             <trans-unit id="altText.editRecord.label"
                 resname="altText.editRecord.label">

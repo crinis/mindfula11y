@@ -96,7 +96,7 @@ structure. It stays unfolded on the next pages until you fold it again.
 
 ![Missing alternative text feature listing file references with image preview, editable alt text field, generate action, and save action](../Images/editors-missing-alt-text.png)
 
-**Generate** suggests a text if OpenAI is set up. It supports `jpg`, `jpeg`, `png`, `webp` and
+**Generate** suggests a text if an AI service is set up. It supports `jpg`, `jpeg`, `png`, `webp` and
 `gif` files up to 20 MB. The button also appears next to the alternative text field when you
 edit an image reference or a file's metadata. Always review a generated text before you save it.
 If the AI considers the image purely decorative, no text is filled in and a message says so.

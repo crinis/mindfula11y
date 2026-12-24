@@ -15,6 +15,7 @@ namespace MindfulMarkup\MindfulA11y\Tests\Unit\Service;
 
 use MindfulMarkup\MindfulA11y\Service\ExtensionSettings;
 use MindfulMarkup\MindfulA11y\Service\OpenAIService;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -94,21 +95,151 @@ final class OpenAIServiceTest extends TestCase
     }
 
     #[Test]
-    public function nonStringOutputTextIsLoggedAndReturnsNull(): void
+    public function requestIsAPlainChatCompletionsCallToOpenAIByDefault(): void
+    {
+        // Chat Completions is the one request format every relevant provider
+        // accepts. Only `model` and `messages` are sent: sampling and token
+        // limit parameters are named and bounded differently per provider.
+        $request = $this->captureRequest(['openAIApiKey' => 'sk-test'], 'instructions', [
+            ['role' => 'user', 'content' => 'question'],
+        ]);
+
+        self::assertSame('https://api.openai.com/v1/chat/completions', $request['url']);
+        self::assertSame('Bearer sk-test', $request['options']['headers']['Authorization'] ?? null);
+        self::assertSame(
+            [
+                'model' => 'gpt-5.4-mini',
+                'messages' => [
+                    ['role' => 'system', 'content' => 'instructions'],
+                    ['role' => 'user', 'content' => 'question'],
+                ],
+            ],
+            json_decode((string)$request['options']['body'], true),
+        );
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function apiUrlProvider(): array
+    {
+        return [
+            'another provider' => ['https://api.mistral.ai/v1', 'https://api.mistral.ai/v1/chat/completions'],
+            'trailing slash and whitespace' => [' http://localhost:11434/v1/ ', 'http://localhost:11434/v1/chat/completions'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('apiUrlProvider')]
+    public function configuredApiUrlSelectsTheService(string $apiUrl, string $expectedUrl): void
+    {
+        $request = $this->captureRequest(['openAIApiKey' => 'key', 'openAIApiUrl' => $apiUrl]);
+
+        self::assertSame($expectedUrl, $request['url']);
+    }
+
+    #[Test]
+    public function blankApiUrlDisablesGenerationInsteadOfFallingBackToOpenAI(): void
+    {
+        // A URL emptied by a deployment (an unset environment variable feeding
+        // additional.php) means "another service, not reachable here" — images
+        // and that service's key must not go to OpenAI instead.
+        $configuration = ['openAIApiKey' => 'key', 'openAIApiUrl' => '  '];
+
+        self::assertFalse($this->openAIService(
+            $this->createMock(RequestFactory::class),
+            $this->createMock(LoggerInterface::class),
+            $configuration,
+        )->isEnabledAndConfigured());
+        self::assertStringNotContainsString('api.openai.com', $this->captureRequest($configuration)['url']);
+    }
+
+    #[Test]
+    public function configuredModelIsSentAsEntered(): void
+    {
+        // Free text: providers name their models themselves, and a fixed
+        // list goes stale with every model a provider retires.
+        $request = $this->captureRequest(['openAIApiKey' => 'key', 'openAIChatModel' => ' claude-haiku-5-5 ']);
+
+        self::assertSame('claude-haiku-5-5', json_decode((string)$request['options']['body'], true)['model'] ?? null);
+    }
+
+    #[Test]
+    public function answerIsTheFirstChoicesMessageContent(): void
+    {
+        $service = $this->openAIService(
+            $this->requestFactoryAnswering(['choices' => [['message' => ['role' => 'assistant', 'content' => 'A red door']]]]),
+            $this->createMock(LoggerInterface::class),
+        );
+
+        self::assertSame('A red door', $service->respond('instructions', []));
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function answerWithoutTextProvider(): array
+    {
+        return [
+            'content is no string' => [['choices' => [['message' => ['content' => [['type' => 'text', 'text' => 'A red door']]]]]]],
+            'no choices (an error object, a Responses API answer)' => [['error' => ['message' => 'model not found']]],
+            'not JSON at all (a wrong API URL answering HTML)' => ['<html>Not found</html>'],
+            'a bare JSON string' => ['"Not found"'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('answerWithoutTextProvider')]
+    public function answerWithoutTextIsLoggedAndReturnsNull(mixed $answer): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('warning');
+
+        self::assertNull($this->openAIService($this->requestFactoryAnswering($answer), $logger)->respond('instructions', []));
+    }
+
+    #[Test]
+    public function blankAnswerReturnsNull(): void
+    {
+        $service = $this->openAIService(
+            $this->requestFactoryAnswering(['choices' => [['message' => ['content' => " \n\t"]]]]),
+            $this->createMock(LoggerInterface::class),
+        );
+
+        self::assertNull($service->respond('instructions', []));
+    }
+
+    private function requestFactoryAnswering(mixed $answer): RequestFactory
     {
         $stream = $this->createMock(\Psr\Http\Message\StreamInterface::class);
-        $stream->method('getContents')->willReturn(json_encode([
-            'output' => [
-                ['type' => 'message', 'content' => [['type' => 'output_text', 'text' => ['not', 'a', 'string']]]],
-            ],
-        ], JSON_THROW_ON_ERROR));
+        $stream->method('getContents')->willReturn(is_string($answer) ? $answer : json_encode($answer, JSON_THROW_ON_ERROR));
         $response = $this->createMock(\Psr\Http\Message\ResponseInterface::class);
         $response->method('getBody')->willReturn($stream);
         $requestFactory = $this->createMock(RequestFactory::class);
         $requestFactory->method('request')->willReturn($response);
-        $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::once())->method('warning');
 
-        self::assertNull($this->openAIService($requestFactory, $logger)->respond('instructions', []));
+        return $requestFactory;
+    }
+
+    /**
+     * @param array<string, string> $configuration
+     * @param list<array<string, mixed>> $messages
+     * @return array{url: string, options: array<string, mixed>}
+     */
+    private function captureRequest(array $configuration, string $instructions = 'instructions', array $messages = []): array
+    {
+        $captured = ['url' => '', 'options' => []];
+        $requestFactory = $this->createMock(RequestFactory::class);
+        $requestFactory->method('request')->willReturnCallback(
+            static function (string $url, string $method, array $options) use (&$captured): never {
+                $captured = ['url' => $url, 'options' => $options];
+                throw new \RuntimeException('captured');
+            },
+        );
+
+        $this->openAIService($requestFactory, $this->createMock(LoggerInterface::class), $configuration)
+            ->respond($instructions, $messages);
+
+        return $captured;
     }
 }

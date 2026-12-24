@@ -26,15 +26,18 @@ namespace MindfulMarkup\MindfulA11y\Service;
 use TYPO3\CMS\Core\Http\RequestFactory;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
-use RuntimeException;
 
 /**
- * Class OpenAIService.
- * 
- * This class is responsible for interacting with OpenAI's API.
+ * Client for the AI service that generates alternative texts: OpenAI by
+ * default, or any service offering OpenAI's Chat Completions API under the
+ * configured `openAIApiUrl` (Azure OpenAI, Gemini, Claude, Mistral, Ollama …).
  */
 final readonly class OpenAIService
 {
+    private const DEFAULT_API_URL = 'https://api.openai.com/v1';
+
+    private const DEFAULT_MODEL = 'gpt-5.4-mini';
+
     /**
      * Upper bound for one generation request (seconds). Core's HTTP.timeout
      * default is 0 — wait forever — so a stalled upstream would otherwise
@@ -46,12 +49,6 @@ final readonly class OpenAIService
     /** Upper bound for establishing the connection (seconds). */
     private const CONNECT_TIMEOUT = 10;
 
-    /**
-     * Constructor.
-     *
-     * @param ExtensionSettings $extensionSettings
-     * @param RequestFactory $requestFactory
-     */
     public function __construct(
         private ExtensionSettings $extensionSettings,
         private RequestFactory $requestFactory,
@@ -59,113 +56,96 @@ final readonly class OpenAIService
     ) {}
 
     /**
-     * Generate a response via the OpenAI Responses API (/v1/responses).
-     * 
-     * All supported models (gpt-5.4-mini, gpt-5.4-nano, gpt-5-mini, gpt-5-nano, gpt-5.1, gpt-5.2) are
-     * served exclusively through this endpoint. The `instructions` parameter carries
-     * the system prompt; image content items use type `input_image` with a plain
-     * string `image_url` and a `detail` level.
-     * 
+     * Ask the model through the Chat Completions API (`/chat/completions`),
+     * the one request format every relevant provider accepts.
+     *
+     * Only `model` and `messages` are sent: sampling and token-limit
+     * parameters are named and bounded differently per provider, and a
+     * value one accepts makes another reject the request.
+     *
      * @param string $instructions The system instructions for the model.
-     * @param array  $messages     Array of message objects, each with `role` and `content`.
-     * 
-     * @return string|null The generated text or null if the request fails.
+     * @param list<array<string, mixed>> $messages Chat messages, each with `role` and `content`.
+     *
+     * @return string|null The generated text, or null if the request fails or answers without text.
      */
     public function respond(string $instructions, array $messages): ?string
     {
-        $apiKey = $this->getApiKey();
         $model = $this->getModelName();
-        $url = 'https://api.openai.com/v1/responses';
-        $headers = [
-            'Authorization' => 'Bearer ' . $apiKey,
-            'Content-Type' => 'application/json',
-        ];
-        $body = [
-            'model' => $model,
-            'instructions' => $instructions,
-            'input' => $messages,
-        ];
         try {
             $options = [
-                'headers' => $headers,
+                'headers' => [
+                    'Authorization' => 'Bearer ' . $this->getApiKey(),
+                    'Content-Type' => 'application/json',
+                ],
                 // THROW_ON_ERROR: an encode failure (e.g. malformed UTF-8 in
                 // record-derived content) must fail cleanly instead of
                 // sending a literal `false` as the request body.
-                'body' => json_encode($body, JSON_THROW_ON_ERROR),
+                'body' => json_encode([
+                    'model' => $model,
+                    'messages' => [['role' => 'system', 'content' => $instructions], ...$messages],
+                ], JSON_THROW_ON_ERROR),
                 'timeout' => self::REQUEST_TIMEOUT,
                 'connect_timeout' => self::CONNECT_TIMEOUT,
             ];
             /** @var ResponseInterface $response */
-            $response = $this->requestFactory->request($url, 'POST', $options);
+            $response = $this->requestFactory->request($this->getApiUrl() . '/chat/completions', 'POST', $options);
             $responseBody = $response->getBody()->getContents();
         } catch (\Exception $exception) {
             // A failed generation is a paid API call that produced nothing —
             // leave a trail so support cases are diagnosable.
-            $this->logger->warning('OpenAI request failed', [
+            $this->logger->warning('Alternative text generation request failed', [
                 'model' => $model,
                 'exception' => $exception->getMessage(),
             ]);
             return null;
         }
 
-        $data = json_decode($responseBody, true);
-
-        if (!is_array($data['output'] ?? null)) {
+        $content = json_decode($responseBody, true)['choices'][0]['message']['content'] ?? null;
+        if (!is_string($content)) {
+            // An error object, another API's answer or an HTML page from a
+            // wrong API URL: equally a call that produced nothing.
+            $this->logger->warning('Alternative text generation answered without text', [
+                'model' => $model,
+                'type' => get_debug_type($content),
+            ]);
             return null;
         }
-        foreach ($data['output'] as $outputItem) {
-            if (($outputItem['type'] ?? null) !== 'message' || !is_array($outputItem['content'] ?? null)) {
-                continue;
-            }
-            foreach ($outputItem['content'] as $contentItem) {
-                if (($contentItem['type'] ?? null) !== 'output_text') {
-                    continue;
-                }
-                $text = $contentItem['text'] ?? null;
-                if (!is_string($text)) {
-                    $this->logger->warning('OpenAI response carried non-string output text', [
-                        'model' => $model,
-                        'type' => get_debug_type($text),
-                    ]);
-                    return null;
-                }
-                if (preg_match('/\S/u', $text) === 1) {
-                    return $text;
-                }
-            }
-        }
 
-        return null;
+        return preg_match('/\S/u', $content) === 1 ? $content : null;
     }
 
     /**
-     * Get the configured OpenAI model name.
-     * 
-     * @return string The OpenAI model name.
+     * Base URL of the Chat Completions API, without the endpoint path.
+     *
+     * OpenAI only where the setting is missing (an installation configured
+     * before it existed). A blank value stays blank and disables generation:
+     * it must not redirect images meant for another service to OpenAI.
+     */
+    private function getApiUrl(): string
+    {
+        return rtrim(trim((string)$this->extensionSettings->get('openAIApiUrl', self::DEFAULT_API_URL)), '/');
+    }
+
+    /**
+     * The model ID as the configured service names it. Free text: providers
+     * name their models themselves and retire them on their own schedule.
      */
     private function getModelName(): string
     {
-        return $this->extensionSettings->get('openAIChatModel', 'gpt-5.4-mini');
+        return trim((string)$this->extensionSettings->get('openAIChatModel', self::DEFAULT_MODEL));
     }
 
     /**
-     * Get the OpenAI image detail level (low/high/auto) from extension configuration.
-     *
-     * @return string The OpenAI image detail level.
+     * OpenAI's detail level for image input (low/high/auto).
      */
     public function getChatImageDetail(): string
     {
         return $this->extensionSettings->get('openAIChatImageDetail', 'auto');
     }
 
-    /**
-     * Get OpenAI API key from extension configuration.
-     * 
-     * @return string The OpenAI API key.
-     */
     private function getApiKey(): string
     {
-        return $this->extensionSettings->get('openAIApiKey', '');
+        return (string)$this->extensionSettings->get('openAIApiKey', '');
     }
 
     /**
@@ -182,17 +162,19 @@ final readonly class OpenAIService
     }
 
     /**
-     * Is OpenAI service enabled and configured.
+     * Is alternative text generation enabled and configured.
      *
      * Checked both when generation controls are rendered and when a signed
      * demand is redeemed, so disabling the integration — by the switch or by
-     * removing the key — takes effect for controls already on screen.
+     * removing the key or the API URL — takes effect for controls already on
+     * screen.
      *
      * @return bool True if enabled and configured, false otherwise.
      */
     public function isEnabledAndConfigured(): bool
     {
         return !(bool)$this->extensionSettings->get('disableAltTextGeneration', false)
-            && !empty($this->extensionSettings->get('openAIApiKey', ''));
+            && $this->getApiKey() !== ''
+            && $this->getApiUrl() !== '';
     }
 }

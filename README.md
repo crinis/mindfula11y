@@ -11,7 +11,7 @@ the TYPO3 backend.
 - **Fixing in place:** editors change heading levels and landmark roles right in that tree.
   Requires templates that use the extension's Fluid ViewHelpers.
 - **Missing alternative text:** find, filter and fix images without alternative text, mark them
-  decorative, and optionally generate suggestions with OpenAI.
+  decorative, and optionally generate suggestions with OpenAI or an OpenAI-compatible AI service.
 - **Accessibility fields** for content elements: heading type, landmark role and landmark name.
 - **Scanner (optional):** axe-core scans of pages, page trees or whole sites via the external
   [MindfulAPI](https://github.com/crinis/mindfulapi) service, with HTML/PDF reports and an
@@ -31,7 +31,8 @@ the TYPO3 backend.
 - Optional, for the scanner: [MindfulAPI](https://github.com/crinis/mindfulapi) `v0.7.0` or later
   (`v0.7.1` or later for the AI review), reachable from TYPO3. Its axe-core checks reliably find
   technical violations but cover only a subset of accessibility issues.
-- Optional, for AI alternative text: an OpenAI API key
+- Optional, for AI alternative text: an API key for OpenAI or an OpenAI-compatible AI service
+  (Azure OpenAI, Gemini, Claude, Mistral, a self-hosted Ollama, …)
 - Optional, for the form-error title prefix: `typo3/cms-form`
 
 ## Installation
@@ -55,7 +56,7 @@ heading type data from old to new field".
    tables and fields (see the
    [permissions checklist](Documentation/Integrators/Index.md#permissions-checklist)).
 3. **Optional features** in **Admin Tools → Settings → Extension Configuration**:
-   - OpenAI key and model for AI alternative text
+   - AI service key, URL and model for AI alternative text
    - `scannerApiUrl` and `scannerApiToken` for the scanner, then enable it per page tree with
      `mod.mindfula11y_accessibility.scan.enable = 1` (off by default)
    - `enableValidationErrorTitlePrefix` for the form-error title prefix (off by default)

@@ -11,16 +11,20 @@
                 <target>Mindful A11y-Einstellungen</target>
             </trans-unit>
             <trans-unit id="openAI.apiKey" xml:space="preserve">
-                <source>OpenAI API Key</source>
-                <target>OpenAI API-Schlüssel</target>
+                <source>AI API key: API key of OpenAI, or of the OpenAI-compatible service set as AI API URL. Empty disables AI alternative text generation.</source>
+                <target>KI-API-Schlüssel: API-Schlüssel von OpenAI oder des OpenAI-kompatiblen Dienstes, der als KI-API-URL eingetragen ist. Leer deaktiviert die KI-Generierung von Alternativtexten.</target>
+            </trans-unit>
+            <trans-unit id="openAI.apiUrl" xml:space="preserve">
+                <source>AI API URL: Base URL of an OpenAI-compatible Chat Completions API, without the /chat/completions path. The default https://api.openai.com/v1 is OpenAI. Images are uploaded to this service for alternative text generation. Empty disables generation.</source>
+                <target>KI-API-URL: Basis-URL einer OpenAI-kompatiblen Chat-Completions-API, ohne den Pfad /chat/completions. Der Standard https://api.openai.com/v1 ist OpenAI. Bilder werden zur Generierung von Alternativtexten an diesen Dienst hochgeladen. Leer deaktiviert die Generierung.</target>
             </trans-unit>
             <trans-unit id="openAI.chat.model" xml:space="preserve">
-                <source>OpenAI Model: Model used for alt text generation. All models use the Responses API. gpt-5.4-mini is the recommended cost-efficient default; gpt-5.4-nano is the cheapest option. Legacy models gpt-5-mini, gpt-5-nano, gpt-5.1 and gpt-5.2 are still supported.</source>
-                <target>OpenAI-Modell: Verwendetes Modell für die Alt-Text-Generierung. Alle Modelle nutzen die Responses API. gpt-5.4-mini ist die empfohlene kostengünstige Standardoption; gpt-5.4-nano ist die günstigste Option. Ältere Modelle gpt-5-mini, gpt-5-nano, gpt-5.1 und gpt-5.2 werden weiterhin unterstützt.</target>
+                <source>AI model: Model ID as the service names it, for example gpt-5.4-mini. The model must accept image input.</source>
+                <target>KI-Modell: Modell-ID, wie der Dienst sie nennt, zum Beispiel gpt-5.4-mini. Das Modell muss Bilder als Eingabe akzeptieren.</target>
             </trans-unit>
             <trans-unit id="openAI.chat.imageDetail" xml:space="preserve">
-                <source>OpenAI Image Detail: Detail level for vision input. "auto" lets the model decide (recommended), "low" uses fewer tokens at reduced resolution, "high" enables full resolution at higher cost.</source>
-                <target>OpenAI-Bilddetails: Detailgrad für die Bildeingabe. „auto“ lässt das Modell entscheiden (empfohlen), „low“ verwendet weniger Token bei reduzierter Auflösung, „high“ ermöglicht volle Auflösung zu höheren Kosten.</target>
+                <source>Image detail: OpenAI's detail level for image input. "auto" lets the model decide (recommended), "low" uses fewer tokens at reduced resolution, "high" analyses at higher resolution and cost. Other services may ignore this setting.</source>
+                <target>Bilddetails: Detailgrad von OpenAI für die Bildeingabe. „auto“ lässt das Modell entscheiden (empfohlen), „low“ verwendet weniger Token bei reduzierter Auflösung, „high“ analysiert mit höherer Auflösung zu höheren Kosten. Andere Dienste ignorieren diese Einstellung möglicherweise.</target>
             </trans-unit>
             <trans-unit id="disableAltTextGeneration" xml:space="preserve">
                 <source>Disable alternative text generation: Prevent AI from generating alternative text.</source>
