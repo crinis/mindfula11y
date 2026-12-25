@@ -53,14 +53,41 @@ page, prefix the ids with the table (`relationId="tx_myext_records-{record.uid}"
 
 Use this for the primary heading of a record.
 
+Inside a content element it needs no record arguments:
+
 ```html
 <mindfula11y:heading
-    recordUid="{f:if(condition: data._LOCALIZED_UID, then: data._LOCALIZED_UID, else: data.uid)}"
-    type="{data.tx_mindfula11y_headingtype}"
-    childType="{data.tx_mindfula11y_childheadingtype}"
     relationId="{data.uid}"
     renderTag="{f:if(condition: '{data.header_layout} == 100', then: '0', else: '1')}">
     {data.header}
+</mindfula11y:heading>
+```
+
+Without `type` and `recordUid`, the heading is the one of the content element being rendered.
+It takes the record uid, the heading type and the child type from the row TYPO3 rendered the
+element from:
+
+- No database query, and workspace and language versions are the ones being rendered.
+- A translated element is annotated with its translation's uid, so editing targets the
+  translation.
+- It applies to every row that has the `recordColumnName` column. A page's row has not, so a
+  heading in a page template stays `h2`.
+
+Use this form for one heading per element: the element's own. It also applies inside a plugin's
+templates and inside partials for child records, because those render as part of the element.
+Give every other heading there a `type` (fixed level) or make it a
+[descendant](#2-descendant-heading-mindfula11yheadingdescendant).
+
+Name the record yourself where the heading belongs to another record than the content element,
+for example a record rendered by a plugin:
+
+```html
+<mindfula11y:heading
+    recordUid="{record.uid}"
+    recordTableName="tx_myext_records"
+    recordColumnName="headingtype"
+    type="{record.headingtype}">
+    {record.title}
 </mindfula11y:heading>
 ```
 
@@ -83,9 +110,10 @@ tag-based ViewHelper.
 1. `type`, if set.
 2. Otherwise the record's `recordColumnName` value, read from the database. This needs
    `recordUid`.
-3. Otherwise `h2`.
+3. Otherwise the stored type of the content element being rendered, read from its row.
+4. Otherwise `h2`.
 
-Pass `type` and `childType` from template data as shown. Each saves a database query.
+With `recordUid`, pass `type` and `childType` from template data. Each saves a database query.
 
 **Child heading type (`childType`):**
 
@@ -97,17 +125,18 @@ Pass `type` and `childType` from template data as shown. Each saves a database q
 - The default editor selectors offer `h1`–`h6` and `p` only. `div` stays available to templates
   and project TCA (see [Container elements](#container-elements-configuring-headings-inside)).
 
-**Translated content:** `recordUid` must be the uid of the *localized* record. Otherwise editing
-targets the default-language record.
+**Translated content:** the form without record arguments handles it. When you pass `recordUid`
+yourself, it must be the uid of the *localized* record. Otherwise editing targets the
+default-language record.
 
-- Classic `data` array: `data._LOCALIZED_UID`, falling back to `data.uid` (as above).
+- Classic `data` array: `{f:if(condition: data._LOCALIZED_UID, then: data._LOCALIZED_UID, else: data.uid)}`.
 - TYPO3 14 `record` / `PAGEVIEW` pipeline: `{record.computedProperties.localizedUid}`.
   `data._LOCALIZED_UID` is not populated there.
-- Use `f:if` as shown. Do **not** use the shorthand `{data._LOCALIZED_UID ?: data.uid}`. Fluid
-  returns the literal text `data._LOCALIZED_UID` when the variable is undefined, which is the
-  case for every default-language record.
+- Do **not** use the shorthand `{data._LOCALIZED_UID ?: data.uid}`. Fluid returns the literal
+  text `data._LOCALIZED_UID` when the variable is undefined, which is the case for every
+  default-language record.
 
-Static heading (no record context):
+Static heading (fixed level, not editable from the module):
 
 ```html
 <mindfula11y:heading type="h2">Section title</mindfula11y:heading>
@@ -132,8 +161,8 @@ form plugin, whose templates never receive the content record. It matches the el
 heading as long as that heading renders the stored type.
 
 In the heading-structure module, such a heading links to the row of the element's own heading,
-where editors change the level. For that, the element's own heading needs the record arguments
-and a `relationId` — any value, the two are paired through the record.
+where editors change the level. For that, the element's own heading needs a `relationId` — any
+value, the two are paired through the record.
 
 Name an ancestor when the level derives from a heading that is not the content element's own —
 another descendant, or a heading of a record rendered inside the element:
@@ -280,27 +309,54 @@ $GLOBALS['TCA']['tt_content']['columns']['tx_mindfula11y_childheadingtype']['con
 
 ## Landmark ViewHelper
 
-`<mindfula11y:landmark>` renders a landmark container from editor-managed fields. Pass the role
-from the record: unlike the heading ViewHelpers, it never reads the role from the database.
-Without a landmark role it renders a plain `div`.
+`<mindfula11y:landmark>` renders a landmark container from editor-managed fields. Without a
+landmark role it renders a plain `div`.
 
-The accessible name comes from two editor fields: `tx_mindfula11y_arialabelledby` ("Use heading
-as landmark name") and `tx_mindfula11y_arialabel` ("Custom landmark name"). Wire them into the
-`aria` argument and give the heading a matching `id`:
+Inside a content element it needs no arguments:
 
 ```html
-<mindfula11y:landmark
-    recordUid="{f:if(condition: data._LOCALIZED_UID, then: data._LOCALIZED_UID, else: data.uid)}"
-    role="{data.tx_mindfula11y_landmark}"
-    aria="{f:if(condition: '{data.tx_mindfula11y_arialabelledby} && {data.header}', then: '{labelledby: \'c{data.uid}-heading\'}', else: '{label: data.tx_mindfula11y_arialabel}')}">
-    <mindfula11y:heading
-        recordUid="{f:if(condition: data._LOCALIZED_UID, then: data._LOCALIZED_UID, else: data.uid)}"
-        type="{data.tx_mindfula11y_headingtype}"
-        relationId="{data.uid}"
-        id="c{data.uid}-heading">
+<mindfula11y:landmark>
+    <mindfula11y:heading relationId="{data.uid}" id="c{data.uid}-heading">
         {data.header}
     </mindfula11y:heading>
     {data.bodytext}
+</mindfula11y:landmark>
+```
+
+Without `role` and `recordUid`, the landmark is the one of the content element being rendered.
+Role, record uid and accessible name come from the row TYPO3 rendered the element from, as for
+[`<mindfula11y:heading>`](#1-main-heading-mindfula11yheading):
+
+- **Role:** the `recordColumnName` value. A row without that column, a page's for one, gives a
+  plain `div`.
+- **Name by heading:** with "Use heading as landmark name" (`tx_mindfula11y_arialabelledby`),
+  `aria-labelledby` points at the heading the element rendered. That needs an `id` on the
+  element's own `<mindfula11y:heading>`. A hidden or empty heading, one without an `id` and the
+  heading of a child element do not count; the custom name is used then.
+- **Custom name:** otherwise `aria-label` is the "Custom landmark name"
+  (`tx_mindfula11y_arialabel`). Without either, the landmark has no name and the landmark check
+  reports it.
+- The heading may render inside the landmark or before it, for example into a variable that
+  the landmark then outputs.
+
+Arguments win over the element:
+
+- `role=""` gives a plain `div`, for example for a frame without content:
+  `role="{f:if(condition: content, else: '')}"`.
+- `aria="{label: '…'}"` or `aria="{labelledby: '…'}"` sets the name.
+- `tagName` overrides the element; the role is still applied.
+
+Name the record yourself where the landmark belongs to another record than the content element.
+The role is then never read from the database, so pass role and name as well:
+
+```html
+<mindfula11y:landmark
+    recordUid="{record.uid}"
+    recordTableName="tx_myext_records"
+    recordColumnName="landmark"
+    role="{record.landmark}"
+    aria="{label: record.landmarklabel}">
+    {record.text}
 </mindfula11y:landmark>
 ```
 
@@ -309,7 +365,7 @@ as landmark name") and `tx_mindfula11y_arialabel` ("Custom landmark name"). Wire
 
 | Argument           | Type   | Default                   | Purpose                                                               |
 | ------------------ | ------ | ------------------------- | --------------------------------------------------------------------- |
-| `role`             | string | `""`                      | Landmark role. Picks the element (e.g. `navigation` → `nav`).         |
+| `role`             | string | –                         | Landmark role. Picks the element (e.g. `navigation` → `nav`). Empty: none. |
 | `tagName`          | string | `""`                      | Overrides the element. A landmark `role` is still applied.            |
 | `recordUid`        | int    | –                         | Uid of the rendered record. Enables editing in the backend.           |
 | `recordTableName`  | string | `tt_content`              | Table of the record.                                                  |

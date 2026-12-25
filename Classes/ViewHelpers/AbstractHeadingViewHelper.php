@@ -124,6 +124,25 @@ abstract class AbstractHeadingViewHelper extends AbstractTagBasedViewHelper
     }
 
     /**
+     * The relation of the content element being rendered, read from the row
+     * TYPO3 already loaded for it: no ids to wire between templates, no
+     * rendering order and no query.
+     */
+    protected function contentElementRelation(): ?HeadingRelation
+    {
+        $row = $this->contentElement()?->data;
+        if ($row === null) {
+            return null;
+        }
+
+        return new HeadingRelation(
+            // An element without a stored type renders its heading as the default tag.
+            type: HeadingType::tryFrom((string)$row[(string)$this->arguments['recordColumnName']]) ?? HeadingType::from($this->tagName),
+            childType: HeadingType::tryFrom((string)($row[(string)$this->arguments['childTypeColumnName']] ?? '')),
+        );
+    }
+
+    /**
      * Registers the `renderTag` argument shared by all heading ViewHelpers.
      *
      * @return void
@@ -145,7 +164,7 @@ abstract class AbstractHeadingViewHelper extends AbstractTagBasedViewHelper
             'Name of field that stores the heading type. (Defaults to tx_mindfula11y_headingtype)',
             'tx_mindfula11y_headingtype',
         );
-        $this->registerArgument('type', 'string', 'The heading type to use (h1, h2, h3, h4, h5, h6, p, div, etc.). If not provided, the value will be fetched from the database record, relationship or set to "h2".', false, null);
+        $this->registerArgument('type', 'string', 'The heading type to use (h1, h2, h3, h4, h5, h6, p, div, etc.). If not provided, the value will be fetched from the database record or relationship, from the content element being rendered (mindfula11y:heading without a record), or set to "h2".', false, null);
     }
 
     /**
@@ -484,7 +503,16 @@ abstract class AbstractHeadingViewHelper extends AbstractTagBasedViewHelper
             $this->addDemotedDataAttributes();
         }
 
+        $this->registerRenderedHeading();
+
         $this->tag->setContent($content);
         return $this->tag->render();
     }
+
+    /**
+     * Called once the heading tag is certain to be output. A heading that
+     * stands for a record of its own makes itself known here, so that record's
+     * landmark can be named by it (see HeadingViewHelper).
+     */
+    protected function registerRenderedHeading(): void {}
 }

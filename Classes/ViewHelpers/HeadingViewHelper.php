@@ -38,13 +38,16 @@ namespace MindfulMarkup\MindfulA11y\ViewHelpers;
  *
  * Usage examples:
  *
- * Basic usage with ability to edit heading type from backend module. The heading type will be fetched from the database:
- * <mindfula11y:heading recordUid="{data.uid}" recordTableName="tt_content" recordColumnName="tx_mindfula11y_headingtype">{data.header}</mindfula11y:heading>
+ * The heading of the content element being rendered. Without `type` and `recordUid`, the
+ * record (the translation's uid for translated content), the heading type and the child
+ * type come from the row TYPO3 rendered the element from. Use it for one heading per
+ * element, the element's own:
+ * <mindfula11y:heading relationId="{data.uid}">{data.header}</mindfula11y:heading>
  *
- * Recommended: Set the heading type directly (saves a database query):
- * <mindfula11y:heading recordUid="{data.uid}" recordTableName="tt_content" recordColumnName="tx_mindfula11y_headingtype" type="{data.tx_mindfula11y_headingtype}">{data.header}</mindfula11y:heading>
+ * The heading of another record, with the type passed from template data (saves a database query):
+ * <mindfula11y:heading recordUid="{record.uid}" recordTableName="tx_myext_records" recordColumnName="headingtype" type="{record.headingtype}">{record.title}</mindfula11y:heading>
  *
- * Specify heading type without way to edit it: Use for dependent headings like child headings.
+ * A fixed heading that cannot be edited from the module:
  * <mindfula11y:heading type="h2">{data.header}</mindfula11y:heading>
  *
  * Container element publishing an explicit level for its children (renders nothing when
@@ -67,6 +70,58 @@ class HeadingViewHelper extends AbstractHeadingViewHelper
         $this->registerArgument('relationId', 'string', 'The relation identifier for this heading (used for rendering related headings).', false, null);
         $this->registerCommonHeadingArguments();
         $this->registerChildTypeArguments();
+    }
+
+    /**
+     * Renders the heading, as the content element's own one when the template
+     * names neither a type nor a record (see adoptContentElement()).
+     */
+    public function render(): string
+    {
+        $this->adoptContentElement();
+
+        return parent::render();
+    }
+
+    /**
+     * Without a `type` and a record, this is the heading of the content element
+     * being rendered: its record, heading type and child type stand in for the
+     * arguments, read from the row TYPO3 already loaded. An explicit `type`
+     * alone stays a static heading that names no record, and a row without the
+     * heading-type column (a page's, for one) is no such element.
+     */
+    private function adoptContentElement(): void
+    {
+        if (!empty($this->arguments['type']) || !empty($this->arguments['recordUid'])) {
+            return;
+        }
+        $record = $this->contentElementRecord();
+        $relation = $this->contentElementRelation();
+        if ($record === null || $relation === null) {
+            return;
+        }
+
+        $this->arguments['recordTableName'] = $record['tableName'];
+        $this->arguments['recordUid'] = $record['uid'];
+        $this->arguments['type'] = $relation->type?->value;
+        // An empty child type counts as given and means automatic.
+        $this->arguments['childType'] ??= $relation->childType?->value ?? '';
+    }
+
+    /**
+     * Makes the rendered heading known under its record, provided it carries an
+     * `id` a landmark could point at.
+     */
+    protected function registerRenderedHeading(): void
+    {
+        $id = trim((string)$this->tag->getAttribute('id'));
+        if ($id !== '' && $this->hasRecordInformation()) {
+            $this->headingRelationRegistry->registerRenderedHeading(
+                (string)$this->arguments['recordTableName'],
+                (int)$this->arguments['recordUid'],
+                $id,
+            );
+        }
     }
 
     /**

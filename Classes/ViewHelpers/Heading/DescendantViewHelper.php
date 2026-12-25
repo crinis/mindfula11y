@@ -25,7 +25,6 @@ namespace MindfulMarkup\MindfulA11y\ViewHelpers\Heading;
 use MindfulMarkup\MindfulA11y\Domain\Model\HeadingRelation;
 use MindfulMarkup\MindfulA11y\Enum\HeadingType;
 use MindfulMarkup\MindfulA11y\ViewHelpers\AbstractHeadingViewHelper;
-use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
 
 /**
  * Renders a heading tag as a descendant of an ancestor heading.
@@ -168,43 +167,8 @@ class DescendantViewHelper extends AbstractHeadingViewHelper
     }
 
     /**
-     * The relation of the content element being rendered, read from the row
-     * TYPO3 already loaded for it: no ids to wire between templates, no
-     * rendering order and no query.
-     */
-    private function contentElementRelation(): ?HeadingRelation
-    {
-        $row = $this->contentElement()?->data;
-        if ($row === null) {
-            return null;
-        }
-
-        return new HeadingRelation(
-            // An element without a stored type renders its heading as the default tag.
-            type: HeadingType::tryFrom((string)$row[(string)$this->arguments['recordColumnName']]) ?? HeadingType::from($this->tagName),
-            childType: HeadingType::tryFrom((string)($row[(string)$this->arguments['childTypeColumnName']] ?? '')),
-        );
-    }
-
-    /**
-     * The content element being rendered, when its row has the heading-type
-     * column (`recordColumnName`) — a page template's row, for one, has not.
-     */
-    private function contentElement(): ?ContentObjectRenderer
-    {
-        $contentObject = $this->getRequest()?->getAttribute('currentContentObject');
-
-        return $contentObject instanceof ContentObjectRenderer
-            && array_key_exists((string)$this->arguments['recordColumnName'], $contentObject->data)
-            ? $contentObject
-            : null;
-    }
-
-    /**
      * The record this heading derives from when it names no ancestor: the
-     * record arguments, else the content element being rendered. A translated
-     * element counts by its translation's uid, the one its own heading is
-     * annotated with.
+     * record arguments, else the content element being rendered.
      *
      * @return array{tableName: string, uid: int}|null
      */
@@ -213,15 +177,8 @@ class DescendantViewHelper extends AbstractHeadingViewHelper
         if ($this->hasRecordInformation()) {
             return ['tableName' => (string)$this->arguments['recordTableName'], 'uid' => (int)$this->arguments['recordUid']];
         }
-        $contentObject = $this->contentElement();
-        $tableName = (string)$contentObject?->getCurrentTable();
-        $row = $contentObject?->data ?? [];
-        // The translation's uid as core reads it too: among the computed
-        // properties of TYPO3 14's record rendering, in `_LOCALIZED_UID` of the
-        // classic one.
-        $uid = (int)($row['_computed']['localizedUid'] ?? $row['_LOCALIZED_UID'] ?? $row['uid'] ?? 0);
 
-        return $tableName !== '' && $uid > 0 ? ['tableName' => $tableName, 'uid' => $uid] : null;
+        return $this->contentElementRecord();
     }
 
     /**

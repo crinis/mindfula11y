@@ -25,6 +25,7 @@ namespace MindfulMarkup\MindfulA11y\ViewHelpers;
 
 use MindfulMarkup\MindfulA11y\Domain\Model\StructureAnalysisTicket;
 use Psr\Http\Message\ServerRequestInterface;
+use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
 use TYPO3Fluid\Fluid\Core\ViewHelper\TagBuilder;
 
 /**
@@ -73,6 +74,40 @@ trait StructureAnalysisAwareTrait
     {
         $request = $this->getRequest();
         return $request !== null && StructureAnalysisTicket::fromRequest($request) !== null;
+    }
+
+    /**
+     * The content element being rendered, when its row has the column this
+     * ViewHelper stores its value in (`recordColumnName`) — a page template's
+     * row, for one, has not.
+     */
+    protected function contentElement(): ?ContentObjectRenderer
+    {
+        $contentObject = $this->getRequest()?->getAttribute('currentContentObject');
+
+        return $contentObject instanceof ContentObjectRenderer
+            && array_key_exists((string)$this->arguments['recordColumnName'], $contentObject->data)
+            ? $contentObject
+            : null;
+    }
+
+    /**
+     * Table and uid of the content element being rendered. A translated
+     * element counts by its translation's uid, the one editing has to target.
+     *
+     * @return array{tableName: string, uid: int}|null
+     */
+    protected function contentElementRecord(): ?array
+    {
+        $contentObject = $this->contentElement();
+        $tableName = (string)$contentObject?->getCurrentTable();
+        $row = $contentObject?->data ?? [];
+        // The translation's uid as core reads it too: among the computed
+        // properties of TYPO3 14's record rendering, in `_LOCALIZED_UID` of the
+        // classic one.
+        $uid = (int)($row['_computed']['localizedUid'] ?? $row['_LOCALIZED_UID'] ?? $row['uid'] ?? 0);
+
+        return $tableName !== '' && $uid > 0 ? ['tableName' => $tableName, 'uid' => $uid] : null;
     }
 
     /**

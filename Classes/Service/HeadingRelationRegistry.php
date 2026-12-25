@@ -39,6 +39,10 @@ use MindfulMarkup\MindfulA11y\Domain\Model\HeadingRelation;
  * travel through the registry (see the HeadingRelation docblock) — they are published
  * as markup data attributes instead.
  *
+ * It also remembers which record's own heading was output with which `id`
+ * ({@see registerRenderedHeading()}), so `<mindfula11y:landmark>` names a content
+ * element's landmark only by a heading that element really rendered.
+ *
  * Ordering constraint: a relation must be `register()`-ed before a
  * `<mindfula11y:heading.sibling>` or `<mindfula11y:heading.descendant>` referencing that
  * same identifier is rendered. Fluid evaluates ViewHelper nodes in document order, so the
@@ -67,6 +71,11 @@ final class HeadingRelationRegistry
      */
     private array $relations = [];
 
+    /**
+     * @var array<string, string> `id` attribute by "table:uid"
+     */
+    private array $renderedHeadingIds = [];
+
     public function register(string $relationId, HeadingRelation $relation): void
     {
         $this->relations[$relationId] = $relation;
@@ -75,5 +84,24 @@ final class HeadingRelationRegistry
     public function resolve(string $relationId): ?HeadingRelation
     {
         return $this->relations[$relationId] ?? null;
+    }
+
+    /**
+     * Makes known that a record's own heading was output with this `id`, so
+     * `<mindfula11y:landmark>` can name that record's landmark by it. Keyed by
+     * the record, not by a relation id: a container's landmark must never pick
+     * up the heading of a child rendered inside it.
+     */
+    public function registerRenderedHeading(string $tableName, int $uid, string $id): void
+    {
+        $this->renderedHeadingIds[$tableName . ':' . $uid] = $id;
+    }
+
+    /**
+     * The `id` of the heading the record output in this render pass, if any.
+     */
+    public function renderedHeadingId(string $tableName, int $uid): ?string
+    {
+        return $this->renderedHeadingIds[$tableName . ':' . $uid] ?? null;
     }
 }

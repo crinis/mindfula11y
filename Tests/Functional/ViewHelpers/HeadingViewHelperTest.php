@@ -474,6 +474,131 @@ final class HeadingViewHelperTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function headingWithoutArgumentsIsTheHeadingOfTheContentElementBeingRendered(): void
+    {
+        $markup = '<mindfula11y:heading>Title</mindfula11y:heading>';
+
+        self::assertSame('<h3>Title</h3>', $this->render($markup, $this->requestRenderingContentElement(801)));
+        self::assertSame(
+            '<h2>Title</h2>',
+            $this->render($markup, $this->requestRenderingContentElement(803)),
+            'an element without a stored type renders the default tag',
+        );
+        self::assertSame(
+            '<h3>Title</h3>',
+            $this->render(
+                '<mindfula11y:heading recordColumnName="headingtype">Title</mindfula11y:heading>',
+                $this->requestRenderingContentElement(900, 'tx_a11ytest_content'),
+            ),
+            'a custom table is read through its own heading column',
+        );
+        // Neither a record without the heading-type column nor a render
+        // outside a content element is one.
+        self::assertSame('<h2>Title</h2>', $this->render($markup, $this->requestRenderingContentElement(900, 'tx_a11ytest_content')));
+        self::assertSame('<h2>Title</h2>', $this->render($markup));
+    }
+
+    #[Test]
+    public function headingOfTheContentElementReadsTheRowAlreadyLoaded(): void
+    {
+        // The row TYPO3 rendered the element from is overlaid for workspace and
+        // language; the stored values of the live row (h2, child type h4) must
+        // not be read again.
+        $request = $this->analysisRequestRenderingContentElement(800, 'tt_content', [
+            'tx_mindfula11y_headingtype' => 'h5',
+            'tx_mindfula11y_childheadingtype' => 'p',
+        ]);
+
+        $output = $this->render(
+            '<mindfula11y:heading relationId="a">Parent</mindfula11y:heading>'
+            . '<mindfula11y:heading.descendant ancestorId="a">Child</mindfula11y:heading.descendant>',
+            $request,
+        );
+
+        self::assertStringContainsString('<h5 ', $output);
+        self::assertStringContainsString('data-mindfula11y-childtype-value="p"', $output);
+        self::assertStringContainsString('>Child</p>', $output);
+    }
+
+    #[Test]
+    public function headingOfTheContentElementIsAnnotatedWithThatElementForAnalysis(): void
+    {
+        $markup = '<mindfula11y:heading>Title</mindfula11y:heading>';
+
+        self::assertSame(
+            '<h2 data-mindfula11y-record-table-name="tt_content" data-mindfula11y-record-column-name="tx_mindfula11y_headingtype" data-mindfula11y-record-uid="800">Title</h2>',
+            $this->render($markup, $this->analysisRequestRenderingContentElement(800)),
+        );
+        // Editing a translated element must target the translation.
+        self::assertStringContainsString(
+            'data-mindfula11y-record-uid="801"',
+            $this->render($markup, $this->analysisRequestRenderingContentElement(800, 'tt_content', ['_LOCALIZED_UID' => 801])),
+        );
+        self::assertStringContainsString(
+            'data-mindfula11y-record-uid="801"',
+            $this->render($markup, $this->analysisRequestRenderingContentElement(800, 'tt_content', ['_computed' => ['localizedUid' => 801]])),
+        );
+        self::assertSame(
+            '<h2>Title</h2>',
+            $this->render($markup, $this->analysisRequestRenderingContentElement(900, 'tx_a11ytest_content')),
+            'a record without the heading-type column is not annotated',
+        );
+    }
+
+    #[Test]
+    public function containerHeadingOfTheContentElementPublishesThatElementsChildType(): void
+    {
+        $output = $this->render(
+            '<mindfula11y:heading relationId="a">Parent</mindfula11y:heading>'
+            . '<mindfula11y:heading.descendant ancestorId="a">Child</mindfula11y:heading.descendant>',
+            $this->analysisRequestRenderingContentElement(800),
+        );
+
+        $parentMarkup = substr($output, 0, (int)strpos($output, '<h4'));
+        self::assertStringContainsString('data-mindfula11y-childtype-uid="800"', $parentMarkup);
+        self::assertStringContainsString('data-mindfula11y-childtype-value="h4"', $parentMarkup);
+        self::assertStringContainsString('>Child</h4>', $output);
+    }
+
+    #[Test]
+    public function suppressedHeadingOfTheContentElementKeepsItsRecordOnTheMarker(): void
+    {
+        $output = $this->render(
+            '<mindfula11y:heading relationId="a" renderTag="false">Hidden</mindfula11y:heading>',
+            $this->analysisRequestRenderingContentElement(801),
+        );
+
+        self::assertStringContainsString('data-mindfula11y-container="h3"', $output);
+        self::assertStringContainsString('data-mindfula11y-record-uid="801"', $output);
+    }
+
+    #[Test]
+    public function headingWithAnExplicitTypeStaysStaticInsideAContentElement(): void
+    {
+        // A fixed inner heading must not become a second editable row for the
+        // element's heading type.
+        self::assertSame(
+            '<h4>Fixed</h4>',
+            $this->render(
+                '<mindfula11y:heading type="h4">Fixed</mindfula11y:heading>',
+                $this->analysisRequestRenderingContentElement(800),
+            ),
+        );
+    }
+
+    #[Test]
+    public function headingRecordArgumentsWinOverTheContentElementBeingRendered(): void
+    {
+        $output = $this->render(
+            '<mindfula11y:heading recordUid="802">Other</mindfula11y:heading>',
+            $this->analysisRequestRenderingContentElement(800),
+        );
+
+        self::assertStringStartsWith('<h4 ', $output);
+        self::assertStringContainsString('data-mindfula11y-record-uid="802"', $output);
+    }
+
+    #[Test]
     public function descendantOfANamedRecordNamesThatRecordAsItsAncestorForAnalysis(): void
     {
         $output = $this->render(

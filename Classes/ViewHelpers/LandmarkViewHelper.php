@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace MindfulMarkup\MindfulA11y\ViewHelpers;
 
 use MindfulMarkup\MindfulA11y\Enum\AriaLandmark;
+use MindfulMarkup\MindfulA11y\Service\HeadingRelationRegistry;
 use TYPO3Fluid\Fluid\Core\ViewHelper\AbstractTagBasedViewHelper;
 
 /**
@@ -34,8 +35,14 @@ use TYPO3Fluid\Fluid\Core\ViewHelper\AbstractTagBasedViewHelper;
  * 
  * Usage examples:
  *
- * Basic usage with database fields:
- * <mindfula11y:landmark recordUid="{data.uid}" role="{data.tx_mindfula11y_landmark}" aria="{f:if(condition: '{data.tx_mindfula11y_arialabelledby} && {data.header}', then: '{labelledby: \'c{data.uid}-heading\'}', else: '{label: data.tx_mindfula11y_arialabel}')}">{data.bodytext}</mindfula11y:landmark>
+ * The landmark of the content element being rendered. Without `role` and `recordUid`, the
+ * role, the record and the accessible name come from the row TYPO3 rendered the element
+ * from: the name is the element's rendered heading (it needs an `id`) when the editor
+ * chose "Use heading as landmark name", else the custom landmark name:
+ * <mindfula11y:landmark><mindfula11y:heading id="c{data.uid}-heading">{data.header}</mindfula11y:heading>{data.bodytext}</mindfula11y:landmark>
+ *
+ * The landmark of another record, with role and name passed from template data:
+ * <mindfula11y:landmark recordUid="{record.uid}" recordTableName="tx_myext_records" recordColumnName="landmark" role="{record.landmark}" aria="{label: record.landmarklabel}">{record.text}</mindfula11y:landmark>
  *
  * Simple usage without database integration:
  * <mindfula11y:landmark role="main" aria="{label: 'Main content area'}">Main content</mindfula11y:landmark>
@@ -46,11 +53,11 @@ use TYPO3Fluid\Fluid\Core\ViewHelper\AbstractTagBasedViewHelper;
  * Override the HTML tag while keeping the role:
  * <mindfula11y:landmark role="navigation" tagName="div">Navigation content</mindfula11y:landmark>
  *
- * No landmark (uses div by default):
- * <mindfula11y:landmark>Regular content without landmark semantics</mindfula11y:landmark>
+ * No landmark, whatever the content element says (a div):
+ * <mindfula11y:landmark role="">Regular content without landmark semantics</mindfula11y:landmark>
  *
  * No landmark with custom tag:
- * <mindfula11y:landmark tagName="section">Regular content without landmark semantics</mindfula11y:landmark>
+ * <mindfula11y:landmark role="" tagName="section">Regular content without landmark semantics</mindfula11y:landmark>
  */
 class LandmarkViewHelper extends AbstractTagBasedViewHelper
 {
@@ -66,6 +73,21 @@ class LandmarkViewHelper extends AbstractTagBasedViewHelper
     private bool $hasLandmarkSemantics = false;
 
     /**
+     * The row of the content element this landmark stands for, when the
+     * template names neither a role nor a record (see adoptContentElement()).
+     *
+     * @var array<string, mixed>|null
+     */
+    private ?array $contentElementRow = null;
+
+    private HeadingRelationRegistry $headingRelationRegistry;
+
+    public function injectHeadingRelationRegistry(HeadingRelationRegistry $headingRelationRegistry): void
+    {
+        $this->headingRelationRegistry = $headingRelationRegistry;
+    }
+
+    /**
      * Initialize the ViewHelper arguments.
      */
     public function initializeArguments(): void
@@ -75,7 +97,7 @@ class LandmarkViewHelper extends AbstractTagBasedViewHelper
             'Name of field that stores the role. Together with recordUid and recordTableName it only annotates the element for structure analysis — no database fallback is performed. (Defaults to tx_mindfula11y_landmark)',
             'tx_mindfula11y_landmark',
         );
-        $this->registerArgument('role', 'string', 'The landmark role value. Only the landmark roles are accepted; any other value is ignored. (Defaults to "")', false, "");
+        $this->registerArgument('role', 'string', 'The landmark role value. Only the landmark roles are accepted; any other value is ignored. Without role and recordUid, the role, the record and the accessible name come from the content element being rendered; an empty role means no landmark.', false, null);
         $this->registerArgument('tagName', 'string', 'Override the HTML tag name regardless of the role. A landmark role is still applied. Written into the markup as given. (Defaults to "")', false, "");
     }
 
@@ -85,7 +107,60 @@ class LandmarkViewHelper extends AbstractTagBasedViewHelper
     public function initialize(): void
     {
         parent::initialize();
+        $this->adoptContentElement();
         $this->determineElementAndRole();
+    }
+
+    /**
+     * Without a `role` and a record, this is the landmark of the content
+     * element being rendered: its record and role stand in for the arguments,
+     * read from the row TYPO3 already loaded. An empty `role` counts as given
+     * and means no landmark, and a row without the role column (a page's, for
+     * one) is no such element.
+     */
+    private function adoptContentElement(): void
+    {
+        $this->contentElementRow = null;
+        if ($this->hasArgument('role') || !empty($this->arguments['recordUid'])) {
+            return;
+        }
+        $record = $this->contentElementRecord();
+        $row = $this->contentElement()?->data;
+        if ($record === null || $row === null) {
+            return;
+        }
+
+        $this->contentElementRow = $row;
+        $this->arguments['recordTableName'] = $record['tableName'];
+        $this->arguments['recordUid'] = $record['uid'];
+        $this->arguments['role'] = (string)$row[(string)$this->arguments['recordColumnName']];
+    }
+
+    /**
+     * Names the content element's landmark the way its editor chose: by the
+     * heading the element rendered ("Use heading as landmark name"), else by
+     * the typed label. Only a heading that was output with an `id` can name
+     * it — a hidden or empty one, or the heading of a child element, leaves
+     * the typed label. A name given in the template wins.
+     *
+     * Runs after the children rendered: the heading usually sits inside.
+     */
+    private function nameAfterContentElement(): void
+    {
+        $row = $this->contentElementRow;
+        if ($row === null || $this->tag->hasAttribute('aria-label') || $this->tag->hasAttribute('aria-labelledby')) {
+            return;
+        }
+
+        $headingId = empty($row['tx_mindfula11y_arialabelledby']) ? null : $this->headingRelationRegistry->renderedHeadingId(
+            (string)$this->arguments['recordTableName'],
+            (int)$this->arguments['recordUid'],
+        );
+        if ($headingId !== null) {
+            $this->tag->addAttribute('aria-labelledby', $headingId);
+            return;
+        }
+        $this->tag->addAttribute('aria-label', trim((string)($row['tx_mindfula11y_arialabel'] ?? '')));
     }
 
     /**
@@ -103,6 +178,7 @@ class LandmarkViewHelper extends AbstractTagBasedViewHelper
         // render, so `<main />` from empty children would be parsed as an
         // unclosed start tag and swallow every following sibling.
         $this->tag->forceClosingTag(true);
+        $content = $this->renderChildren();
 
         // Drop the accessible name unless the element actually conveys a
         // landmark. This follows the RESOLVED outcome, not the raw arguments:
@@ -110,7 +186,9 @@ class LandmarkViewHelper extends AbstractTagBasedViewHelper
         // element) both end up without landmark semantics, and an accessible
         // name on a generic element is noise assistive technology cannot
         // attach to anything.
-        if (!$this->hasLandmarkSemantics) {
+        if ($this->hasLandmarkSemantics) {
+            $this->nameAfterContentElement();
+        } else {
             $this->tag->removeAttribute('aria-label');
             $this->tag->removeAttribute('aria-labelledby');
         }
@@ -127,7 +205,7 @@ class LandmarkViewHelper extends AbstractTagBasedViewHelper
         if ($this->isStructureAnalysisRequest()) {
             $this->addRecordDataAttributes();
         }
-        $this->tag->setContent($this->renderChildren());
+        $this->tag->setContent($content);
         return $this->tag->render();
     }
 

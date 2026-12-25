@@ -19,7 +19,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Http\ServerRequest;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Fluid\Core\Rendering\RenderingContextFactory;
+use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 use TYPO3Fluid\Fluid\View\TemplateView;
 
@@ -382,4 +384,189 @@ final class LandmarkViewHelperTest extends FunctionalTestCase
         self::assertStringNotContainsString('data-mindfula11y-record-uid="100"', $output);
     }
 
+    /**
+     * A region the editor wants named by its heading, with a typed label as
+     * well: the row TYPO3 renders the content element from.
+     */
+    private const ELEMENT = [
+        'uid' => 100,
+        'pid' => 1,
+        'header' => 'Offers',
+        'tx_mindfula11y_headingtype' => 'h2',
+        'tx_mindfula11y_childheadingtype' => '',
+        'tx_mindfula11y_landmark' => 'region',
+        'tx_mindfula11y_arialabelledby' => 1,
+        'tx_mindfula11y_arialabel' => 'Typed label',
+    ];
+
+    /**
+     * A request as TYPO3 hands it to Fluid while rendering a content element:
+     * the element travels as the `currentContentObject` attribute.
+     *
+     * @param array<string, mixed> $rowOverrides
+     */
+    private function requestRenderingContentElement(array $rowOverrides = [], bool $analysis = false): ServerRequestInterface
+    {
+        $request = $analysis ? $this->structureAnalysisRequest() : new ServerRequest('https://frontend.example/');
+        $contentObject = GeneralUtility::makeInstance(ContentObjectRenderer::class);
+        $contentObject->setRequest($request);
+        $contentObject->start(array_replace(self::ELEMENT, $rowOverrides), 'tt_content');
+
+        return $request->withAttribute('currentContentObject', $contentObject);
+    }
+
+    #[Test]
+    public function landmarkWithoutArgumentsTakesRoleAndTypedLabelFromTheContentElement(): void
+    {
+        $output = $this->render(
+            '<mindfula11y:landmark>Body</mindfula11y:landmark>',
+            $this->requestRenderingContentElement(['tx_mindfula11y_arialabelledby' => 0]),
+        );
+
+        self::assertSame('<section aria-label="Typed label">Body</section>', $output);
+    }
+
+    #[Test]
+    public function landmarkOfTheContentElementIsNamedByTheHeadingThatElementRendered(): void
+    {
+        $wrapping = $this->render(
+            '<mindfula11y:landmark><mindfula11y:heading id="c100-heading">Offers</mindfula11y:heading>Body</mindfula11y:landmark>',
+            $this->requestRenderingContentElement(),
+        );
+        // A frame whose content was rendered into a variable first.
+        $captured = $this->render(
+            '<f:variable name="content"><mindfula11y:heading id="c100-heading">Offers</mindfula11y:heading>Body</f:variable>'
+            . '<mindfula11y:landmark>{content -> f:format.raw()}</mindfula11y:landmark>',
+            $this->requestRenderingContentElement(),
+        );
+
+        $expected = '<section aria-labelledby="c100-heading"><h2 id="c100-heading">Offers</h2>Body</section>';
+        self::assertSame($expected, $wrapping);
+        self::assertSame($expected, $captured);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function noHeadingToNameTheLandmarkProvider(): array
+    {
+        return [
+            'no heading at all' => ['Body'],
+            'hidden heading' => ['<mindfula11y:heading id="c100-heading" renderTag="false">Offers</mindfula11y:heading>'],
+            'whitespace-only heading' => ['<mindfula11y:heading id="c100-heading">  </mindfula11y:heading>'],
+            'heading without an id' => ['<mindfula11y:heading>Offers</mindfula11y:heading>'],
+            // A child element's heading, rendered inside a container's frame.
+            'heading of another record' => ['<mindfula11y:heading recordUid="200" type="h3" id="c200-heading">Child</mindfula11y:heading>'],
+            'heading inside the element that is not its own' => ['<mindfula11y:heading.descendant id="c100-item">Item</mindfula11y:heading.descendant>'],
+            'fixed heading' => ['<mindfula11y:heading type="h3" id="c100-fixed">Fixed</mindfula11y:heading>'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('noHeadingToNameTheLandmarkProvider')]
+    public function landmarkFallsBackToTheTypedLabelWithoutARenderedHeadingOfItsElement(string $content): void
+    {
+        $output = $this->render(
+            '<mindfula11y:landmark>' . $content . '</mindfula11y:landmark>',
+            $this->requestRenderingContentElement(),
+        );
+
+        self::assertStringStartsWith('<section aria-label="Typed label">', $output);
+        self::assertStringNotContainsString('aria-labelledby', $output);
+    }
+
+    #[Test]
+    public function landmarkOfTheContentElementWithoutAnyNameKeepsItsRole(): void
+    {
+        // The landmark check reports the missing name; pointing at nothing or
+        // dropping the role would hide it.
+        $output = $this->render(
+            '<mindfula11y:landmark>Body</mindfula11y:landmark>',
+            $this->requestRenderingContentElement(['tx_mindfula11y_arialabel' => '  ']),
+        );
+
+        self::assertSame('<section>Body</section>', $output);
+    }
+
+    #[Test]
+    public function explicitLandmarkArgumentsWinOverTheContentElement(): void
+    {
+        $request = $this->requestRenderingContentElement();
+        $heading = '<mindfula11y:heading id="c100-heading">Offers</mindfula11y:heading>';
+
+        self::assertSame(
+            '<div>Spacer</div>',
+            $this->render('<mindfula11y:landmark role="">Spacer</mindfula11y:landmark>', $request),
+            'an empty role is a choice: no landmark',
+        );
+        self::assertSame(
+            '<nav>Links</nav>',
+            $this->render('<mindfula11y:landmark role="navigation">Links</mindfula11y:landmark>', $request),
+            'a role of the template names no record and takes no name from one',
+        );
+        self::assertSame(
+            '<div>Body</div>',
+            $this->render('<mindfula11y:landmark recordUid="100">Body</mindfula11y:landmark>', $request),
+            'a named record keeps passing its role',
+        );
+        self::assertStringStartsWith(
+            '<section aria-label="Given">',
+            $this->render('<mindfula11y:landmark aria="{label: \'Given\'}">' . $heading . '</mindfula11y:landmark>', $request),
+        );
+        self::assertStringStartsWith(
+            '<aside role="region" aria-labelledby="c100-heading">',
+            $this->render('<mindfula11y:landmark tagName="aside">' . $heading . '</mindfula11y:landmark>', $request),
+        );
+    }
+
+    #[Test]
+    public function roleBoundToAConditionDerivesOnlyWhileTheConditionHolds(): void
+    {
+        // A frame template switches the landmark off for an element without
+        // content (a spacer) and leaves the role to the element otherwise.
+        $markup = '<mindfula11y:landmark role="{f:if(condition: content, else: \'\')}">{content}</mindfula11y:landmark>';
+        $request = $this->requestRenderingContentElement(['tx_mindfula11y_arialabelledby' => 0]);
+
+        self::assertSame('<section aria-label="Typed label">Body</section>', $this->render($markup, $request, ['content' => 'Body']));
+        self::assertSame('<div></div>', $this->render($markup, $request, ['content' => '']));
+    }
+
+    #[Test]
+    public function landmarkOutsideARoleBearingContentElementStaysAPlainContainer(): void
+    {
+        $markup = '<mindfula11y:landmark>Body</mindfula11y:landmark>';
+        $request = new ServerRequest('https://frontend.example/');
+        $contentObject = GeneralUtility::makeInstance(ContentObjectRenderer::class);
+        $contentObject->setRequest($request);
+        // A page's row has no landmark column.
+        $contentObject->start(['uid' => 1, 'title' => 'Page'], 'pages');
+
+        self::assertSame('<div>Body</div>', $this->render($markup));
+        self::assertSame('<div>Body</div>', $this->render($markup, $request->withAttribute('currentContentObject', $contentObject)));
+        self::assertSame(
+            '<div>Body</div>',
+            $this->render($markup, $this->requestRenderingContentElement(['tx_mindfula11y_landmark' => ''])),
+            'an element without a role is no landmark, whatever its label fields say',
+        );
+    }
+
+    #[Test]
+    public function landmarkOfTheContentElementIsAnnotatedWithThatElementForAnalysis(): void
+    {
+        $markup = '<mindfula11y:landmark><mindfula11y:heading id="c100-heading">Offers</mindfula11y:heading></mindfula11y:landmark>';
+
+        $output = $this->render($markup, $this->requestRenderingContentElement([], true));
+        self::assertStringStartsWith(
+            '<section aria-labelledby="c100-heading" data-mindfula11y-record-table-name="tt_content" data-mindfula11y-record-column-name="tx_mindfula11y_landmark" data-mindfula11y-record-uid="100">',
+            $output,
+        );
+
+        // A translated element: landmark and heading both count by the
+        // translation's uid, so editing targets it and the two still pair.
+        foreach ([['_LOCALIZED_UID' => 101], ['_computed' => ['localizedUid' => 101]]] as $translation) {
+            $output = $this->render($markup, $this->requestRenderingContentElement($translation, true));
+            self::assertStringStartsWith('<section aria-labelledby="c100-heading" ', $output);
+            self::assertStringContainsString('data-mindfula11y-record-column-name="tx_mindfula11y_landmark" data-mindfula11y-record-uid="101"', $output);
+        }
+    }
 }
