@@ -478,8 +478,8 @@ final class LandmarkViewHelperTest extends FunctionalTestCase
     #[Test]
     public function landmarkOfTheContentElementWithoutAnyNameKeepsItsRole(): void
     {
-        // The landmark check reports the missing name; pointing at nothing or
-        // dropping the role would hide it.
+        // Nothing is referenced that does not exist. An unnamed section is no
+        // landmark in HTML, though: the landmark structure does not list it.
         $output = $this->render(
             '<mindfula11y:landmark>Body</mindfula11y:landmark>',
             $this->requestRenderingContentElement(['tx_mindfula11y_arialabel' => '  ']),

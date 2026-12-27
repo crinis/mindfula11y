@@ -334,8 +334,9 @@ Role, record uid and accessible name come from the row TYPO3 rendered the elemen
   element's own `<mindfula11y:heading>`. A hidden or empty heading, one without an `id` and the
   heading of a child element do not count; the custom name is used then.
 - **Custom name:** otherwise `aria-label` is the "Custom landmark name"
-  (`tx_mindfula11y_arialabel`). Without either, the landmark has no name and the landmark check
-  reports it.
+  (`tx_mindfula11y_arialabel`). Without either, the landmark has no name. A `region` or `form`
+  without a name is no landmark in HTML, so it is missing from the landmark structure and no
+  finding points at it.
 - The heading may render inside the landmark or before it, for example into a variable that
   the landmark then outputs.
 
