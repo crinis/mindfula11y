@@ -44,6 +44,7 @@ const ERROR_KEYS = {
     mainNotTopLevel: 'mindfula11y.structure.landmarks.error.mainNotTopLevel',
     bannerNotTopLevel: 'mindfula11y.structure.landmarks.error.bannerNotTopLevel',
     contentinfoNotTopLevel: 'mindfula11y.structure.landmarks.error.contentinfoNotTopLevel',
+    roleWithoutName: 'mindfula11y.structure.landmarks.error.roleWithoutName',
 } as const;
 
 /** Roles whose landmarks must be unique per page AND sit at the top level (axe
@@ -151,6 +152,12 @@ const navigationSignature = (element: HTMLElement, doc: Document, isExposed: Ele
  * landmarks sharing a role (per instance — axe `landmark-unique`; the singleton
  * roles are exempt — their duplicate-role finding is strictly stronger). All are
  * moderate axe best practices.
+ *
+ * A record's landmark role that its element does not expose — a section or form
+ * without an accessible name, an unnamed aside inside sectioning content — is
+ * listed as the role the record asks for, with a finding of its own (no axe
+ * rule; minor): the editor chose a landmark that has no effect. It is no
+ * landmark for any other check and contains nothing.
  */
 export const analyzeLandmarks = (doc: Document, options: StructureAnalysisOptions = {}): LandmarkAnalysis => {
     const viewport = options.viewport ?? 'desktop';
@@ -179,13 +186,22 @@ export const analyzeLandmarks = (doc: Document, options: StructureAnalysisOption
     });
     const index = indexStructureNodes(candidates);
     const roles = new Map<HTMLElement, string>();
+    const withoutEffect = new Set<HTMLElement>();
     const elements = candidates.filter((element) => {
         if (!isExposed(element)) {
             return false;
         }
-        const role = resolveRole(element, labelOf(element));
+        let role = resolveRole(element, labelOf(element));
+        if (!LANDMARK_ROLES.has(role)) {
+            // The ViewHelper states the role its record asks for.
+            role = extractRecord(element)?.storedValue ?? '';
+            if (!LANDMARK_ROLES.has(role)) {
+                return false;
+            }
+            withoutEffect.add(element);
+        }
         roles.set(element, role);
-        return LANDMARK_ROLES.has(role);
+        return true;
     });
 
     const nodesByElement = new Map<HTMLElement, LandmarkNode>();
@@ -208,7 +224,9 @@ export const analyzeLandmarks = (doc: Document, options: StructureAnalysisOption
         };
         nodesByElement.set(element, node);
         elementByNode.set(node, element);
-        flat.push(node);
+        if (!withoutEffect.has(element)) {
+            flat.push(node);
+        }
     });
 
     // Containment: attach each landmark to its nearest landmark ancestor.
@@ -220,7 +238,7 @@ export const analyzeLandmarks = (doc: Document, options: StructureAnalysisOption
             return;
         }
         let ancestor = element.parentElement;
-        while (ancestor !== null && !nodesByElement.has(ancestor)) {
+        while (ancestor !== null && (!nodesByElement.has(ancestor) || withoutEffect.has(ancestor))) {
             ancestor = ancestor.parentElement;
         }
         const parent = ancestor === null ? undefined : nodesByElement.get(ancestor);
@@ -237,6 +255,13 @@ export const analyzeLandmarks = (doc: Document, options: StructureAnalysisOption
     // Also on a page without any landmark, like the missing h1.
     if (!flat.some((node) => node.role === 'main')) {
         collector.pageError(ERROR_KEYS.missingMain, 'moderate');
+    }
+
+    for (const element of withoutEffect) {
+        const node = nodesByElement.get(element);
+        if (node !== undefined) {
+            collector.nodeError(node, ERROR_KEYS.roleWithoutName, 'minor');
+        }
     }
 
     if (flat.length > 0) {

@@ -124,6 +124,8 @@ final readonly class ModuleLabelService
         'structure.landmarks.error.bannerNotTopLevel.description',
         'structure.landmarks.error.contentinfoNotTopLevel',
         'structure.landmarks.error.contentinfoNotTopLevel.description',
+        'structure.landmarks.error.roleWithoutName',
+        'structure.landmarks.error.roleWithoutName.description',
         'structure.landmarks.unlabelledLandmark',
         'structure.landmarks.edit',
         'structure.landmarks.edit.locked',

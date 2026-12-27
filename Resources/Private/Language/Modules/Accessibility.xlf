@@ -602,6 +602,12 @@
             <trans-unit id="structure.landmarks.error.contentinfoNotTopLevel.description" resname="structure.landmarks.error.contentinfoNotTopLevel.description">
                 <source>The contentinfo landmark (site-wide footer) must be a top-level landmark. Move it out of the surrounding landmark, or use a different role if it is not the site-wide footer.</source>
             </trans-unit>
+            <trans-unit id="structure.landmarks.error.roleWithoutName" resname="structure.landmarks.error.roleWithoutName">
+                <source>This landmark needs a name: without one, its role has no effect.</source>
+            </trans-unit>
+            <trans-unit id="structure.landmarks.error.roleWithoutName.description" resname="structure.landmarks.error.roleWithoutName.description">
+                <source>A section, a form and a sidebar inside another section count as landmarks only with a name. Use the heading as the landmark name, enter a custom name, or choose no landmark.</source>
+            </trans-unit>
             <trans-unit id="structure.landmarks.unlabelledLandmark" resname="structure.landmarks.unlabelledLandmark">
                 <source>Unlabeled landmark</source>
             </trans-unit>

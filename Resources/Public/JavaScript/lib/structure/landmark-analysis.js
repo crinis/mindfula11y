@@ -15,7 +15,8 @@ const ERROR_KEYS = {
   multipleUnlabeled: "mindfula11y.structure.landmarks.error.multipleUnlabeledLandmarks",
   mainNotTopLevel: "mindfula11y.structure.landmarks.error.mainNotTopLevel",
   bannerNotTopLevel: "mindfula11y.structure.landmarks.error.bannerNotTopLevel",
-  contentinfoNotTopLevel: "mindfula11y.structure.landmarks.error.contentinfoNotTopLevel"
+  contentinfoNotTopLevel: "mindfula11y.structure.landmarks.error.contentinfoNotTopLevel",
+  roleWithoutName: "mindfula11y.structure.landmarks.error.roleWithoutName"
 };
 const SINGLETON_TOP_LEVEL_ROLES = {
   main: { duplicate: ERROR_KEYS.duplicateMain, notTopLevel: ERROR_KEYS.mainNotTopLevel },
@@ -85,13 +86,21 @@ const analyzeLandmarks = (doc, options = {}) => {
   });
   const index = indexStructureNodes(candidates);
   const roles = /* @__PURE__ */ new Map();
+  const withoutEffect = /* @__PURE__ */ new Set();
   const elements = candidates.filter((element) => {
     if (!isExposed(element)) {
       return false;
     }
-    const role = resolveRole(element, labelOf(element));
+    let role = resolveRole(element, labelOf(element));
+    if (!LANDMARK_ROLES.has(role)) {
+      role = extractRecord(element)?.storedValue ?? "";
+      if (!LANDMARK_ROLES.has(role)) {
+        return false;
+      }
+      withoutEffect.add(element);
+    }
     roles.set(element, role);
-    return LANDMARK_ROLES.has(role);
+    return true;
   });
   const nodesByElement = /* @__PURE__ */ new Map();
   const elementByNode = /* @__PURE__ */ new Map();
@@ -112,7 +121,9 @@ const analyzeLandmarks = (doc, options = {}) => {
     };
     nodesByElement.set(element, node);
     elementByNode.set(node, element);
-    flat.push(node);
+    if (!withoutEffect.has(element)) {
+      flat.push(node);
+    }
   });
   const rootNodes = [];
   const nested = /* @__PURE__ */ new Set();
@@ -122,7 +133,7 @@ const analyzeLandmarks = (doc, options = {}) => {
       return;
     }
     let ancestor = element.parentElement;
-    while (ancestor !== null && !nodesByElement.has(ancestor)) {
+    while (ancestor !== null && (!nodesByElement.has(ancestor) || withoutEffect.has(ancestor))) {
       ancestor = ancestor.parentElement;
     }
     const parent = ancestor === null ? void 0 : nodesByElement.get(ancestor);
@@ -136,6 +147,12 @@ const analyzeLandmarks = (doc, options = {}) => {
   const collector = createErrorCollector(viewport);
   if (!flat.some((node) => node.role === "main")) {
     collector.pageError(ERROR_KEYS.missingMain, "moderate");
+  }
+  for (const element of withoutEffect) {
+    const node = nodesByElement.get(element);
+    if (node !== void 0) {
+      collector.nodeError(node, ERROR_KEYS.roleWithoutName, "minor");
+    }
   }
   if (flat.length > 0) {
     for (const [role, keys] of Object.entries(SINGLETON_TOP_LEVEL_ROLES)) {

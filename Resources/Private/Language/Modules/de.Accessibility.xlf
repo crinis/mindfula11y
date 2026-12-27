@@ -742,6 +742,14 @@
                 <source>The contentinfo landmark (site-wide footer) must be a top-level landmark. Move it out of the surrounding landmark, or use a different role if it is not the site-wide footer.</source>
                 <target>Das contentinfo-Landmark (seitenweiter Fußbereich) muss auf oberster Ebene liegen. Verschieben Sie es aus dem umgebenden Landmark oder verwenden Sie eine andere Rolle, wenn es sich nicht um den seitenweiten Fußbereich handelt.</target>
             </trans-unit>
+            <trans-unit id="structure.landmarks.error.roleWithoutName" resname="structure.landmarks.error.roleWithoutName">
+                <source>This landmark needs a name: without one, its role has no effect.</source>
+                <target>Dieses Landmark braucht eine Bezeichnung: Ohne sie hat die Rolle keine Wirkung.</target>
+            </trans-unit>
+            <trans-unit id="structure.landmarks.error.roleWithoutName.description" resname="structure.landmarks.error.roleWithoutName.description">
+                <source>A section, a form and a sidebar inside another section count as landmarks only with a name. Use the heading as the landmark name, enter a custom name, or choose no landmark.</source>
+                <target>Ein Abschnitt, ein Formular und eine Seitenleiste innerhalb eines anderen Abschnitts gelten nur mit einer Bezeichnung als Landmark. Verwenden Sie die Überschrift als Bezeichnung, geben Sie eine eigene Bezeichnung ein oder wählen Sie kein Landmark.</target>
+            </trans-unit>
             <trans-unit id="structure.landmarks.unlabelledLandmark" resname="structure.landmarks.unlabelledLandmark">
                 <source>Unlabeled landmark</source>
                 <target>Landmark ohne Bezeichnung</target>

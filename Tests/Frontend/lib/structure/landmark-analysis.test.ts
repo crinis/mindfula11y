@@ -12,7 +12,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { analyzeLandmarks } from '../../../../Resources/Private/Source/lib/structure/landmark-analysis.js';
-import type { LandmarkNode } from '../../../../Resources/Private/Source/lib/structure/types.js';
+import type { LandmarkNode, StructureError } from '../../../../Resources/Private/Source/lib/structure/types.js';
 
 const flatten = (nodes: LandmarkNode[]): LandmarkNode[] => nodes.flatMap((node) => [node, ...flatten(node.children)]);
 
@@ -393,5 +393,110 @@ describe('analyzeLandmarks', () => {
         const asides = flatten(analysis.nodes).filter((node) => node.role === 'complementary');
         expect(asides.map((node) => node.label)).toEqual(['', 'Related']);
         expect(analysis.errors).toEqual([]);
+    });
+
+    describe('a landmark role of a record that the element does not expose', () => {
+        const record = (uid: number, role: string): string =>
+            `data-mindfula11y-record-table-name="tt_content" data-mindfula11y-record-column-name="tx_mindfula11y_landmark" data-mindfula11y-record-uid="${uid}" data-mindfula11y-record-value="${role}"`;
+        const finding = (uid: number): StructureError => ({
+            key: 'mindfula11y.structure.landmarks.error.roleWithoutName',
+            severity: 'minor',
+            nodeId: `tt_content:${uid}:tx_mindfula11y_landmark`,
+            viewports: ['desktop'],
+        });
+
+        it('lists an unnamed region and form with a finding, as the role the record asks for', () => {
+            document.body.innerHTML = `
+                <main>
+                    <section ${record(1, 'region')}>Offers</section>
+                    <form ${record(2, 'form')}><input name="q"></form>
+                </main>
+            `;
+
+            const analysis = analyzeLandmarks(document);
+            const nodes = flatten(analysis.nodes);
+            expect(nodes.map((node) => [node.role, node.label])).toEqual([
+                ['main', ''],
+                ['region', ''],
+                ['form', ''],
+            ]);
+            expect(nodes[1]?.record).toMatchObject({ tableName: 'tt_content', uid: 1, storedValue: 'region' });
+            expect(analysis.errors).toEqual([finding(1), finding(2)]);
+            expect(nodes[1]?.errors).toEqual([finding(1)]);
+        });
+
+        it('lists an unnamed complementary area inside sectioning content', () => {
+            document.body.innerHTML = `
+                <main>
+                    <article><aside ${record(3, 'complementary')}>Pull quote</aside></article>
+                </main>
+            `;
+
+            const analysis = analyzeLandmarks(document);
+            expect(flatten(analysis.nodes).map((node) => node.role)).toEqual(['main', 'complementary']);
+            expect(analysis.errors).toEqual([finding(3)]);
+        });
+
+        it('reports nothing once the element has a name', () => {
+            document.body.innerHTML = `
+                <main><section ${record(1, 'region')} aria-label="Offers">Offers</section></main>
+            `;
+
+            const analysis = analyzeLandmarks(document);
+            expect(flatten(analysis.nodes).map((node) => [node.role, node.label])).toEqual([
+                ['main', ''],
+                ['region', 'Offers'],
+            ]);
+            expect(analysis.errors).toEqual([]);
+        });
+
+        it('keeps a section of a record without a landmark role out of the structure', () => {
+            // tagName="section" on an element whose editor chose no landmark,
+            // and a value that names no landmark role.
+            const coordinates = record(1, 'region').replace(/ data-mindfula11y-record-value="[^"]*"/, '');
+            document.body.innerHTML = `
+                <main>
+                    <section ${coordinates}>Plain</section>
+                    <section ${record(2, '')}>Plain</section>
+                    <section ${record(3, 'presentation')}>Plain</section>
+                </main>
+            `;
+
+            const analysis = analyzeLandmarks(document);
+            expect(flatten(analysis.nodes).map((node) => node.role)).toEqual(['main']);
+            expect(analysis.errors).toEqual([]);
+        });
+
+        it('does not list an element that is not exposed', () => {
+            document.body.innerHTML = `
+                <main><section hidden ${record(1, 'region')}>Offers</section></main>
+            `;
+
+            const isVisible = (element: HTMLElement): boolean => !element.hasAttribute('hidden');
+            const analysis = analyzeLandmarks(document, { isExposed: isVisible });
+            expect(flatten(analysis.nodes).map((node) => node.role)).toEqual(['main']);
+            expect(analysis.errors).toEqual([]);
+        });
+
+        it('is no landmark for the other checks: it contains nothing and counts for no label rule', () => {
+            document.body.innerHTML = `
+                <section ${record(1, 'region')}>
+                    <main></main>
+                </section>
+                <section ${record(2, 'region')}>More</section>
+                <div role="region">Unnamed, but a region by its role attribute</div>
+            `;
+
+            const analysis = analyzeLandmarks(document);
+            // The main landmark stays top level, and the single real unnamed
+            // region is not one of several.
+            expect(analysis.nodes.map((node) => [node.role, node.children.length])).toEqual([
+                ['region', 0],
+                ['main', 0],
+                ['region', 0],
+                ['region', 0],
+            ]);
+            expect(analysis.errors).toEqual([finding(1), finding(2)]);
+        });
     });
 });

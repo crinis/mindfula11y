@@ -385,6 +385,41 @@ final class LandmarkViewHelperTest extends FunctionalTestCase
     }
 
     /**
+     * @return iterable<string, array{0: string, 1: string}>
+     */
+    public static function roleStatedForAnalysisProvider(): iterable
+    {
+        $record = 'data-mindfula11y-record-table-name="tt_content" data-mindfula11y-record-column-name="tx_mindfula11y_landmark" data-mindfula11y-record-uid="102"';
+
+        // A section, form or nested aside conveys its role only with a name.
+        yield 'region without a name' => ['role="region"', '<section ' . $record . ' data-mindfula11y-record-value="region">'];
+        yield 'named region' => ['role="region" aria="{label: \'Offers\'}"', '<section aria-label="Offers" ' . $record . ' data-mindfula11y-record-value="region">'];
+        yield 'form' => ['role="form"', '<form ' . $record . ' data-mindfula11y-record-value="form">'];
+        yield 'complementary' => ['role="complementary"', '<aside ' . $record . ' data-mindfula11y-record-value="complementary">'];
+        // A role attribute conveys the role whatever the element is.
+        yield 'banner' => ['role="banner"', '<header role="banner" ' . $record . '>'];
+        yield 'region on another element' => ['role="region" tagName="div"', '<div role="region" ' . $record . '>'];
+        // No landmark was asked for.
+        yield 'no landmark' => ['role=""', '<div ' . $record . '>'];
+        yield 'no landmark on a section' => ['role="" tagName="section"', '<section ' . $record . '>'];
+        yield 'unknown role' => ['role="presentation"', '<div ' . $record . '>'];
+    }
+
+    #[Test]
+    #[DataProvider('roleStatedForAnalysisProvider')]
+    public function analysisRequestStatesTheLandmarkRoleTheElementAloneHasToConvey(string $arguments, string $expectedTag): void
+    {
+        // Whether the element exposes that role is the analysis' call: it
+        // lists a record's landmark that has no effect.
+        $output = $this->render(
+            '<mindfula11y:landmark ' . $arguments . ' recordUid="102">Body</mindfula11y:landmark>',
+            $this->structureAnalysisRequest(),
+        );
+
+        self::assertStringStartsWith($expectedTag . 'Body', $output);
+    }
+
+    /**
      * A region the editor wants named by its heading, with a typed label as
      * well: the row TYPO3 renders the content element from.
      */
@@ -479,7 +514,7 @@ final class LandmarkViewHelperTest extends FunctionalTestCase
     public function landmarkOfTheContentElementWithoutAnyNameKeepsItsRole(): void
     {
         // Nothing is referenced that does not exist. An unnamed section is no
-        // landmark in HTML, though: the landmark structure does not list it.
+        // landmark in HTML, though: the landmark structure reports it.
         $output = $this->render(
             '<mindfula11y:landmark>Body</mindfula11y:landmark>',
             $this->requestRenderingContentElement(['tx_mindfula11y_arialabel' => '  ']),
@@ -557,7 +592,7 @@ final class LandmarkViewHelperTest extends FunctionalTestCase
 
         $output = $this->render($markup, $this->requestRenderingContentElement([], true));
         self::assertStringStartsWith(
-            '<section aria-labelledby="c100-heading" data-mindfula11y-record-table-name="tt_content" data-mindfula11y-record-column-name="tx_mindfula11y_landmark" data-mindfula11y-record-uid="100">',
+            '<section aria-labelledby="c100-heading" data-mindfula11y-record-table-name="tt_content" data-mindfula11y-record-column-name="tx_mindfula11y_landmark" data-mindfula11y-record-uid="100" data-mindfula11y-record-value="region">',
             $output,
         );
 

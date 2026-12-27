@@ -204,6 +204,14 @@ class LandmarkViewHelper extends AbstractTagBasedViewHelper
 
         if ($this->isStructureAnalysisRequest()) {
             $this->addRecordDataAttributes();
+            // Without a role attribute the element alone has to convey the
+            // landmark, and a section, a form and a nested aside do so only
+            // with an accessible name. Stating the role the record asks for
+            // lets the analysis list a landmark that has no effect.
+            $landmark = AriaLandmark::tryFrom((string)($this->arguments['role'] ?? ''));
+            if ($this->hasRecordInformation() && $landmark?->value && !$this->tag->hasAttribute('role')) {
+                $this->tag->addAttribute('data-mindfula11y-record-value', $landmark->value);
+            }
         }
         $this->tag->setContent($content);
         return $this->tag->render();
