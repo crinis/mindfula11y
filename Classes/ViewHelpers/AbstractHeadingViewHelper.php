@@ -38,11 +38,13 @@ use MindfulMarkup\MindfulA11y\Enum\HeadingType;
  *
  * Template method: render() resolves the final HeadingType via resolveHeadingType()
  * (cascade: explicit `type` argument -> a related heading's type, via
- * resolveRelatedHeadingType()/HeadingRelationRegistry -> a database record's stored type
- * -> the default tag name set by the constructor/initialize()), applies
- * transformResolvedType() to registry/record-resolved types only (an explicit `type`
- * argument is always used verbatim - see DescendantViewHelper), sets the tag name and
- * publishes the heading relation via registerHeadingRelation(). Output is then suppressed
+ * resolveRelatedHeadingType() -> a database record's stored type -> the default tag
+ * name), applies transformResolvedType() to related and record-resolved types only (an
+ * explicit `type` argument is always used verbatim - see DescendantViewHelper), sets the
+ * tag name and publishes the heading relation via registerHeadingRelation(). The content
+ * element being rendered stands in where the template names nothing: HeadingViewHelper
+ * takes its record and type as its arguments before this cascade runs, and
+ * DescendantViewHelper derives from it as the last ancestor. Output is then suppressed
  * — nothing is rendered, but the relation stays registered — when the content is empty or
  * `renderTag` is false, so an element keeps its logical heading level for descendants even
  * when it shows no heading of its own. Otherwise structure-analysis data attributes are
@@ -289,12 +291,15 @@ abstract class AbstractHeadingViewHelper extends AbstractTagBasedViewHelper
      * Resolves the HeadingType to render, following the shared cascade:
      * 1. An explicit `type` argument - validated via HeadingType::tryFrom() and used
      *    verbatim (transformResolvedType() is NOT applied - see DescendantViewHelper).
-     * 2. A related heading's type via resolveRelatedHeadingType() (registry lookup;
-     *    always null for HeadingViewHelper, which has no incoming relation to resolve).
+     * 2. A related heading's type via resolveRelatedHeadingType(): the registered
+     *    sibling, or the descendant's ancestor — registered, a record or the content
+     *    element being rendered. Always null for HeadingViewHelper, which has no
+     *    incoming relation to resolve.
      * 3. The record's stored type, if record information is available.
      * 4. Neither: returns null, and render() leaves the tag's default name untouched.
      *
-     * Steps 2 and 3 are passed through transformResolvedType().
+     * Steps 2 and 3 are passed through transformResolvedType(). An empty `type`
+     * counts as not given.
      *
      * @return HeadingType|null The resolved heading type, or null to keep the default tag.
      */
@@ -325,9 +330,9 @@ abstract class AbstractHeadingViewHelper extends AbstractTagBasedViewHelper
 
     /**
      * Resolves the heading type from a related heading (sibling/ancestor), if this
-     * ViewHelper has such a relation. Overridden by SiblingViewHelper and
-     * DescendantViewHelper to query the HeadingRelationRegistry; HeadingViewHelper has
-     * no incoming relation and keeps this default.
+     * ViewHelper has such a relation. Overridden by SiblingViewHelper (the registry)
+     * and DescendantViewHelper (its ancestor, see there); HeadingViewHelper has no
+     * incoming relation and keeps this default.
      *
      * @return HeadingType|null
      */

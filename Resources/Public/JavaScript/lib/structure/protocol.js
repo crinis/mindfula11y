@@ -16,9 +16,9 @@ const isRecord = (value) => {
   if (value === null) {
     return true;
   }
-  return isObject(value) && isBoundedString(value.tableName, 128) && /^[a-zA-Z0-9_]+$/.test(value.tableName) && isBoundedString(value.columnName, 128) && /^[a-zA-Z0-9_]+$/.test(value.columnName) && typeof value.uid === "number" && Number.isInteger(value.uid) && value.uid > 0 && // storedValue is a column value ('', 'h1'…'h6', 'p', 'div'); bound it
-  // like every other wire string so a hostile frame cannot deliver an
-  // oversized or non-string payload member.
+  return isObject(value) && isBoundedString(value.tableName, 128) && /^[a-zA-Z0-9_]+$/.test(value.tableName) && isBoundedString(value.columnName, 128) && /^[a-zA-Z0-9_]+$/.test(value.columnName) && typeof value.uid === "number" && Number.isInteger(value.uid) && value.uid > 0 && // storedValue is a column value ('', 'h1'…'h6', 'p', 'div', a
+  // landmark role); bound it like every other wire string so a hostile
+  // frame cannot deliver an oversized or non-string payload member.
   (value.storedValue === void 0 || isBoundedString(value.storedValue, 128)) && // The runner never resolves edit links; they are supplied only by the
   // authenticated backend enrichment endpoint. Rejecting any non-empty
   // wire value keeps a forged frame from injecting a clickable link.

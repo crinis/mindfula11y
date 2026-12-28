@@ -39,6 +39,7 @@ use TYPO3\CMS\Backend\Routing\UriBuilder;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Http\NormalizedParams;
 use TYPO3\CMS\Core\Localization\LanguageService;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3Fluid\Fluid\Core\ViewHelper\AbstractTagBasedViewHelper;
 
 /**
@@ -218,7 +219,7 @@ class AltlessFileReferenceViewHelper extends AbstractTagBasedViewHelper
             $this->tag->addAttribute('record-edit-link-label', sprintf(
                 $this->getLanguageService()->sL(ModuleLabelService::LANGUAGE_FILE . 'altText.editRecord.label'),
                 $this->getTableTitle($recordTableName),
-                BackendUtility::getRecordTitle($recordTableName, $record),
+                $this->getRecordTitle($recordTableName, $record),
             ));
             // Mirrors the DataHandler guard's own condition. The toggle itself
             // always needs its grant; the BLANKED_FIELDS grants are only
@@ -310,7 +311,7 @@ class AltlessFileReferenceViewHelper extends AbstractTagBasedViewHelper
     {
         $languageService = $this->getLanguageService();
         $tableTitle = $this->getTableTitle($tableName);
-        $recordTitle = BackendUtility::getRecordTitle($tableName, $record);
+        $recordTitle = $this->getRecordTitle($tableName, $record);
         if ($tableName === 'pages') {
             return $this->permissionService->checkPageReadAccess($record)
                 ? sprintf($languageService->sL(ModuleLabelService::LANGUAGE_FILE . 'altText.usedIn.record'), $tableTitle, $recordTitle)
@@ -328,7 +329,22 @@ class AltlessFileReferenceViewHelper extends AbstractTagBasedViewHelper
             $languageService->sL(ModuleLabelService::LANGUAGE_FILE . 'altText.usedIn'),
             $tableTitle,
             $recordTitle,
-            BackendUtility::getRecordTitle('pages', $page),
+            $this->getRecordTitle('pages', $page),
+        );
+    }
+
+    /**
+     * The record's title, cropped to the user's title length the way core
+     * crops it in its lists: an element without a header is titled by its
+     * body text.
+     *
+     * @param array<string, mixed> $record
+     */
+    protected function getRecordTitle(string $tableName, array $record): string
+    {
+        return GeneralUtility::fixed_lgd_cs(
+            BackendUtility::getRecordTitle($tableName, $record),
+            (int)($this->backendUserProvider->getAuthenticated()?->uc['titleLen'] ?? 50),
         );
     }
 

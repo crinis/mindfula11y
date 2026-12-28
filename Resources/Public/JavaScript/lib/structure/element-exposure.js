@@ -191,25 +191,25 @@ const isElementExposed = (element) => {
   }
   return true;
 };
+const nameFromContents = (element) => [
+  element.textContent ?? "",
+  ...Array.from(element.querySelectorAll('img[alt], input[type="image"][alt]')).map(
+    (image) => image.getAttribute("alt") ?? ""
+  )
+].join(" ").replace(/\s+/g, " ").trim();
 const resolveLabelledby = (element, doc) => {
   const labelledby = element.getAttribute("aria-labelledby")?.trim() ?? "";
   if (labelledby === "") {
     return "";
   }
-  return labelledby.split(/\s+/).map((id) => doc.getElementById(id)?.textContent?.trim() ?? "").filter((text) => text !== "").join(" ");
+  return labelledby.split(/\s+/).map((id) => {
+    const target = doc.getElementById(id);
+    return target === null ? "" : nameFromContents(target);
+  }).filter((text) => text !== "").join(" ");
 };
 const resolveAccessibleName = (element, doc, contentName) => resolveLabelledby(element, doc) || (element.getAttribute("aria-label")?.trim() ?? "") || contentName() || (element.getAttribute("title")?.trim() ?? "");
 const resolveNameFromAttributes = (element, doc) => resolveAccessibleName(element, doc, () => "");
-const resolveNameFromContent = (element, doc) => resolveAccessibleName(
-  element,
-  doc,
-  () => [
-    element.textContent ?? "",
-    ...Array.from(element.querySelectorAll('img[alt], input[type="image"][alt]')).map(
-      (image) => image.getAttribute("alt") ?? ""
-    )
-  ].join(" ").replace(/\s+/g, " ").trim()
-);
+const resolveNameFromContent = (element, doc) => resolveAccessibleName(element, doc, () => nameFromContents(element));
 export {
   explicitRole,
   hasPresentationalRole,

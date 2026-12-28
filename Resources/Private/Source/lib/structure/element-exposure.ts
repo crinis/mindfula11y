@@ -280,6 +280,21 @@ export const isElementExposed = (element: HTMLElement): boolean => {
     return true;
 };
 
+/**
+ * What an element's contents contribute to a name: its text together with the
+ * alternative text of the images inside it.
+ */
+const nameFromContents = (element: HTMLElement): string =>
+    [
+        element.textContent ?? '',
+        ...Array.from(element.querySelectorAll<HTMLElement>('img[alt], input[type="image"][alt]')).map(
+            (image) => image.getAttribute('alt') ?? '',
+        ),
+    ]
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
 const resolveLabelledby = (element: HTMLElement, doc: Document): string => {
     const labelledby = element.getAttribute('aria-labelledby')?.trim() ?? '';
     if (labelledby === '') {
@@ -288,7 +303,10 @@ const resolveLabelledby = (element: HTMLElement, doc: Document): string => {
 
     return labelledby
         .split(/\s+/)
-        .map((id) => doc.getElementById(id)?.textContent?.trim() ?? '')
+        .map((id) => {
+            const target = doc.getElementById(id);
+            return target === null ? '' : nameFromContents(target);
+        })
         .filter((text) => text !== '')
         .join(' ');
 };
@@ -301,25 +319,16 @@ const resolveAccessibleName = (element: HTMLElement, doc: Document, contentName:
 
 /**
  * Accessible name of an element whose role is named by its author only (a
- * landmark): aria-labelledby targets, then aria-label, then title.
+ * landmark): the contents of its aria-labelledby targets, then aria-label,
+ * then title.
  */
 export const resolveNameFromAttributes = (element: HTMLElement, doc: Document): string =>
     resolveAccessibleName(element, doc, () => '');
 
 /**
  * Accessible name of an element whose role is also named from its contents (a
- * link, a heading): aria-labelledby targets, then aria-label, then its text
- * together with the alternative text of the images inside it, then title.
+ * link, a heading): the contents of its aria-labelledby targets, then
+ * aria-label, then its own contents, then title.
  */
 export const resolveNameFromContent = (element: HTMLElement, doc: Document): string =>
-    resolveAccessibleName(element, doc, () =>
-        [
-            element.textContent ?? '',
-            ...Array.from(element.querySelectorAll<HTMLElement>('img[alt], input[type="image"][alt]')).map(
-                (image) => image.getAttribute('alt') ?? '',
-            ),
-        ]
-            .join(' ')
-            .replace(/\s+/g, ' ')
-            .trim(),
-    );
+    resolveAccessibleName(element, doc, () => nameFromContents(element));

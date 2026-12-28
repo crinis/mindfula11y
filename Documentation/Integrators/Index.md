@@ -62,6 +62,13 @@ It preserves existing choices and leaves unknown levels for manual review.
   Empty headings keep the relation and omit the tag. A header or footer rendered through
   the landmark ViewHelper now announces a landmark. Use plain HTML for an article's local
   header or footer when it should have no landmark role. See the [developer guide](../Developers/Index.md).
+- **Headings and landmarks without a record.** Templates that pass `recordUid` render as
+  before. Inside a content element, `<mindfula11y:heading>` without `type` and `recordUid` and
+  `<mindfula11y:landmark>` without `role` and `recordUid` now take heading type, role and name
+  from that element, where they rendered a fixed `h2` and a plain `div`. Pass `type="h2"` or
+  `role=""` to keep those. An empty `type` counts as none, and so does an empty `ancestorId`
+  on `<mindfula11y:heading.descendant>`: check templates that fill either from a variable
+  that can be empty. Page templates are not affected.
 - **Structure previews.** If the backend and frontend have different origins, check that
   the web server or reverse proxy permits the backend to frame the preview. For pages behind
   HTTP Basic Auth, sign in to the frontend in the browser used for the backend.
@@ -104,7 +111,7 @@ Configure in **Admin Tools > Settings > Extension Configuration**.
 | --- | --- | --- |
 | `openAIApiKey` | _(empty)_ | API key of the AI service for alt text generation. Empty disables generation. |
 | `openAIApiUrl` | `https://api.openai.com/v1` | Base URL of the AI service: OpenAI, or any [OpenAI-compatible service](#ai-service-for-alternative-text). Empty disables generation. |
-| `openAIChatModel` | `gpt-5.4-mini` | Model ID as the service names it (free text). The model must accept image input. |
+| `openAIChatModel` | `gpt-5.4-mini` | Model ID as the service names it (free text). The model must accept image input. Empty disables generation. |
 | `openAIChatImageDetail` | `auto` | OpenAI's image analysis depth (`auto`, `low`, `high`) — quality vs. cost. Other services may ignore it. |
 | `disableAltTextGeneration` | `0` | Turns AI generation off globally; manual alt editing stays. |
 | `scannerApiUrl` | _(empty)_ | Scanner base URL: protocol, host, optional port, no path. E.g. `http://localhost:3000` (MindfulAPI Docker default) or `https://scanner.example.com`. Empty disables the scanner. |

@@ -41,7 +41,7 @@ use MindfulMarkup\MindfulA11y\Domain\Model\HeadingRelation;
  *
  * It also remembers which record's own heading was output with which `id`
  * ({@see registerRenderedHeading()}), so `<mindfula11y:landmark>` names a content
- * element's landmark only by a heading that element really rendered.
+ * element's landmark only by a heading that element really rendered: its first.
  *
  * Ordering constraint: a relation must be `register()`-ed before a
  * `<mindfula11y:heading.sibling>` or `<mindfula11y:heading.descendant>` referencing that
@@ -90,15 +90,17 @@ final class HeadingRelationRegistry
      * Makes known that a record's own heading was output with this `id`, so
      * `<mindfula11y:landmark>` can name that record's landmark by it. Keyed by
      * the record, not by a relation id: a container's landmark must never pick
-     * up the heading of a child rendered inside it.
+     * up the heading of a child rendered inside it. The first heading of a
+     * record stays: a plugin renders its element's header and then a heading
+     * per list item, all for the one record.
      */
     public function registerRenderedHeading(string $tableName, int $uid, string $id): void
     {
-        $this->renderedHeadingIds[$tableName . ':' . $uid] = $id;
+        $this->renderedHeadingIds[$tableName . ':' . $uid] ??= $id;
     }
 
     /**
-     * The `id` of the heading the record output in this render pass, if any.
+     * The `id` of the first heading the record output in this render pass, if any.
      */
     public function renderedHeadingId(string $tableName, int $uid): ?string
     {

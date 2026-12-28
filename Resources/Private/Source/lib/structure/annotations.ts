@@ -48,8 +48,10 @@ export const extractRecord = (element: HTMLElement): RecordReference | null => {
     if (tableName === '' || columnName === '' || uid === null) {
         return null;
     }
-    // Present (possibly empty = "automatic") only when the stored value can differ
-    // from the rendered state; absence keeps the rendered-state semantics.
+    // Present where the element alone may not convey the stored value: a
+    // heading rendered as p/div, a suppressed container (possibly empty =
+    // "automatic"), a landmark element without a role attribute. Absence
+    // keeps the rendered-state semantics.
     const storedValue = element.dataset.mindfula11yRecordValue;
     return { tableName, columnName, uid, editLink: '', ...(storedValue !== undefined ? { storedValue } : {}) };
 };

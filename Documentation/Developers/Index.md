@@ -107,10 +107,10 @@ tag-based ViewHelper.
 
 **How the type is resolved:**
 
-1. `type`, if set.
-2. Otherwise the record's `recordColumnName` value, read from the database. This needs
-   `recordUid`.
-3. Otherwise the stored type of the content element being rendered, read from its row.
+1. `type`, if set. An empty `type` counts as not set.
+2. Otherwise, with `recordUid`, that record's `recordColumnName` value, read from the database.
+3. Otherwise, without `recordUid`, the stored type of the content element being rendered, read
+   from its row.
 4. Otherwise `h2`.
 
 With `recordUid`, pass `type` and `childType` from template data. Each saves a database query.
@@ -331,21 +331,42 @@ Role, record uid and accessible name come from the row TYPO3 rendered the elemen
   plain `div`.
 - **Name by heading:** with "Use heading as landmark name" (`tx_mindfula11y_arialabelledby`),
   `aria-labelledby` points at the heading the element rendered. That needs an `id` on the
-  element's own `<mindfula11y:heading>`. A hidden or empty heading, one without an `id` and the
-  heading of a child element do not count; the custom name is used then.
+  element's own `<mindfula11y:heading>`; of several, the first counts. A hidden or empty
+  heading, one without an `id`, a `<mindfula11y:heading.descendant>` and the heading of a child
+  element do not count; the custom name is used then.
 - **Custom name:** otherwise `aria-label` is the "Custom landmark name"
   (`tx_mindfula11y_arialabel`). Without either, the landmark has no name. A `region` or `form`
   without a name is no landmark in HTML; the landmark structure lists it with a finding that
   asks for a name.
 - The heading may render inside the landmark or before it, for example into a variable that
   the landmark then outputs.
+- An element without a role ("None") takes no name either, whatever its name fields still
+  hold.
 
 Arguments win over the element:
 
 - `role=""` gives a plain `div`, for example for a frame without content:
   `role="{f:if(condition: content, else: '')}"`.
-- `aria="{label: '…'}"` or `aria="{labelledby: '…'}"` sets the name.
+- `aria="{label: '…'}"` or `aria="{labelledby: '…'}"` sets the name. An empty value leaves
+  the name to the element.
 - `tagName` overrides the element; the role is still applied.
+
+The child of a [container](#container-elements-configuring-headings-inside) renders its own
+heading as a descendant of the container's, which never names a landmark. Pass that heading as
+the name where the editor chose it:
+
+```html
+<f:variable name="headingId" value="{f:if(condition: data.tx_mindfula11y_arialabelledby, then: 'c{data.uid}-heading')}" />
+<mindfula11y:landmark aria="{labelledby: headingId}">
+    <mindfula11y:heading.descendant
+        ancestorId="{data.tx_container_parent}"
+        relationId="{data.uid}"
+        id="c{data.uid}-heading">
+        {data.header}
+    </mindfula11y:heading.descendant>
+    {data.bodytext}
+</mindfula11y:landmark>
+```
 
 Name the record yourself where the landmark belongs to another record than the content element.
 The role is then never read from the database, so pass role and name as well:
@@ -370,7 +391,7 @@ The role is then never read from the database, so pass role and name as well:
 | `tagName`          | string | `""`                      | Overrides the element. A landmark `role` is still applied.            |
 | `recordUid`        | int    | –                         | Uid of the rendered record. Enables editing in the backend.           |
 | `recordTableName`  | string | `tt_content`              | Table of the record.                                                  |
-| `recordColumnName` | string | `tx_mindfula11y_landmark` | Column that stores the role. Annotation only, no database lookup.     |
+| `recordColumnName` | string | `tx_mindfula11y_landmark` | Column that stores the role. Read from the content element's row, never from the database. |
 | `aria`             | array  | –                         | Standard tag attribute; use `label` or `labelledby` for the name.     |
 
 Role to element: `region` → `section`, `navigation` → `nav`, `complementary` → `aside`,

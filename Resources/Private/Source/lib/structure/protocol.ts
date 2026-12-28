@@ -91,9 +91,9 @@ const isRecord = (value: unknown): boolean => {
         typeof value.uid === 'number' &&
         Number.isInteger(value.uid) &&
         value.uid > 0 &&
-        // storedValue is a column value ('', 'h1'…'h6', 'p', 'div'); bound it
-        // like every other wire string so a hostile frame cannot deliver an
-        // oversized or non-string payload member.
+        // storedValue is a column value ('', 'h1'…'h6', 'p', 'div', a
+        // landmark role); bound it like every other wire string so a hostile
+        // frame cannot deliver an oversized or non-string payload member.
         (value.storedValue === undefined || isBoundedString(value.storedValue, 128)) &&
         // The runner never resolves edit links; they are supplied only by the
         // authenticated backend enrichment endpoint. Rejecting any non-empty

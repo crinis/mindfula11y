@@ -511,6 +511,49 @@ final class LandmarkViewHelperTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function landmarkOfTheContentElementIsNamedByTheFirstHeadingItRendered(): void
+    {
+        // A plugin renders its element's header and then a heading per list
+        // item, all for the plugin's own record.
+        $output = $this->render(
+            '<mindfula11y:landmark><mindfula11y:heading id="c100-heading">Offers</mindfula11y:heading>'
+            . '<mindfula11y:heading id="c100-item-2">Item</mindfula11y:heading></mindfula11y:landmark>',
+            $this->requestRenderingContentElement(),
+        );
+
+        self::assertStringStartsWith('<section aria-labelledby="c100-heading">', $output);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
+    public static function labelFieldsOfAnElementWithoutARoleProvider(): array
+    {
+        return [
+            'use heading as landmark name' => [['tx_mindfula11y_arialabelledby' => 1]],
+            'custom landmark name' => [['tx_mindfula11y_arialabelledby' => 0]],
+        ];
+    }
+
+    /**
+     * The label fields keep what was entered before the editor chose "None".
+     * On a section that name would make the element a region landmark.
+     *
+     * @param array<string, mixed> $labelFields
+     */
+    #[Test]
+    #[DataProvider('labelFieldsOfAnElementWithoutARoleProvider')]
+    public function elementWithoutARoleTakesNoNameFromItsLabelFields(array $labelFields): void
+    {
+        $output = $this->render(
+            '<mindfula11y:landmark tagName="section"><mindfula11y:heading id="c100-heading">Offers</mindfula11y:heading>Body</mindfula11y:landmark>',
+            $this->requestRenderingContentElement(['tx_mindfula11y_landmark' => ''] + $labelFields),
+        );
+
+        self::assertSame('<section><h2 id="c100-heading">Offers</h2>Body</section>', $output);
+    }
+
+    #[Test]
     public function landmarkOfTheContentElementWithoutAnyNameKeepsItsRole(): void
     {
         // Nothing is referenced that does not exist. An unnamed section is no
@@ -551,6 +594,41 @@ final class LandmarkViewHelperTest extends FunctionalTestCase
         self::assertStringStartsWith(
             '<aside role="region" aria-labelledby="c100-heading">',
             $this->render('<mindfula11y:landmark tagName="aside">' . $heading . '</mindfula11y:landmark>', $request),
+        );
+    }
+
+    /**
+     * A container's child renders its own heading as a descendant of the
+     * container's, which names no landmark. Its template passes that heading
+     * as the name where the editor chose it, and an empty value otherwise.
+     */
+    #[Test]
+    public function emptyNameGivenInTheTemplateLeavesTheNameToTheElement(): void
+    {
+        $markup = '<f:variable name="headingId" value="{f:if(condition: data.tx_mindfula11y_arialabelledby, then: \'c{data.uid}-heading\')}" />'
+            . '<mindfula11y:landmark aria="{labelledby: headingId}">'
+            . '<mindfula11y:heading.descendant ancestorId="container" id="c{data.uid}-heading">{data.header}</mindfula11y:heading.descendant>'
+            . '</mindfula11y:landmark>';
+
+        self::assertStringStartsWith(
+            '<section aria-labelledby="c100-heading"><',
+            $this->render($markup, $this->requestRenderingContentElement(), ['data' => self::ELEMENT]),
+        );
+        self::assertStringStartsWith(
+            '<section aria-label="Typed label"><',
+            $this->render(
+                $markup,
+                $this->requestRenderingContentElement(['tx_mindfula11y_arialabelledby' => 0]),
+                ['data' => ['tx_mindfula11y_arialabelledby' => 0] + self::ELEMENT],
+            ),
+        );
+        // The condition yields null on Fluid 5 and an empty string on Fluid 4.
+        self::assertSame(
+            '<section aria-label="Typed label">Body</section>',
+            $this->render(
+                '<mindfula11y:landmark aria="{labelledby: \'\'}">Body</mindfula11y:landmark>',
+                $this->requestRenderingContentElement(['tx_mindfula11y_arialabelledby' => 0]),
+            ),
         );
     }
 

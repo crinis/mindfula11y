@@ -57,6 +57,25 @@ describe('analyzeLandmarks', () => {
         expect(navigation?.label).toBe('Referenced products');
     });
 
+    it('names a landmark by the alternative text of an image in the element it is labelled by', () => {
+        document.body.innerHTML = `
+            <main>
+                <section aria-labelledby="partners-title">
+                    <h2 id="partners-title"><img src="partners.svg" alt="Our partners"></h2>
+                </section>
+                <section aria-labelledby="decorative-title">
+                    <h2 id="decorative-title"><img src="line.svg" alt=""></h2>
+                </section>
+            </main>
+        `;
+
+        const analysis = analyzeLandmarks(document);
+        expect(flatten(analysis.nodes).map((node) => [node.role, node.label])).toEqual([
+            ['main', ''],
+            ['region', 'Our partners'],
+        ]);
+    });
+
     it('allows the same label on different landmark roles', () => {
         document.body.innerHTML = `
             <main></main>

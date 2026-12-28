@@ -164,6 +164,18 @@ final class OpenAIServiceTest extends TestCase
     }
 
     #[Test]
+    public function blankModelDisablesGeneration(): void
+    {
+        // No service answers a request without a model: every click on
+        // "Generate" would fail.
+        self::assertFalse($this->openAIService(
+            $this->createMock(RequestFactory::class),
+            $this->createMock(LoggerInterface::class),
+            ['openAIApiKey' => 'key', 'openAIChatModel' => '  '],
+        )->isEnabledAndConfigured());
+    }
+
+    #[Test]
     public function redirectsAreNotFollowed(): void
     {
         // A 307/308 makes the HTTP client resend the request body, image

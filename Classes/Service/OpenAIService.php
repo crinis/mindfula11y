@@ -173,8 +173,8 @@ final readonly class OpenAIService
      *
      * Checked both when generation controls are rendered and when a signed
      * demand is redeemed, so disabling the integration — by the switch or by
-     * removing the key or the API URL — takes effect for controls already on
-     * screen.
+     * removing the key, the API URL or the model — takes effect for controls
+     * already on screen.
      *
      * @return bool True if enabled and configured, false otherwise.
      */
@@ -182,6 +182,7 @@ final readonly class OpenAIService
     {
         return !(bool)$this->extensionSettings->get('disableAltTextGeneration', false)
             && $this->getApiKey() !== ''
-            && $this->getApiUrl() !== '';
+            && $this->getApiUrl() !== ''
+            && $this->getModelName() !== '';
     }
 }

@@ -22,6 +22,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Http\NormalizedParams;
 use TYPO3\CMS\Core\Http\ServerRequest;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Fluid\Core\Rendering\RenderingContextFactory;
 use TYPO3Fluid\Fluid\View\TemplateView;
 
@@ -103,6 +104,31 @@ final class AltlessFileReferenceViewHelperTest extends AbstractAuthorizationTest
         );
         self::assertStringContainsString(
             'record-edit-link-label="' . htmlspecialchars('Edit Page Content "Editable content"') . '"',
+            $html,
+        );
+    }
+
+    /**
+     * An element without a header is titled by its body text, which core crops
+     * to the user's title length wherever it shows a record title.
+     */
+    #[Test]
+    public function cardCropsTheTitleOfARecordWithoutAHeader(): void
+    {
+        $this->logInBackendUser(2);
+        $this->getConnectionPool()->getConnectionForTable('tt_content')
+            ->update('tt_content', ['header' => '', 'bodytext' => str_repeat('Body text. ', 30)], ['header' => 'Editable content']);
+
+        $html = $this->renderFirstListedReference();
+
+        $title = GeneralUtility::fixed_lgd_cs(trim(str_repeat('Body text. ', 30)), 50);
+        self::assertStringEndsWith('...', $title);
+        self::assertStringContainsString(
+            'used-in="' . htmlspecialchars('Used in Page Content "' . $title . '" on page "Editable"') . '"',
+            $html,
+        );
+        self::assertStringContainsString(
+            'record-edit-link-label="' . htmlspecialchars('Edit Page Content "' . $title . '"') . '"',
             $html,
         );
     }

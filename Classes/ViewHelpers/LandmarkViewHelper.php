@@ -73,8 +73,9 @@ class LandmarkViewHelper extends AbstractTagBasedViewHelper
     private bool $hasLandmarkSemantics = false;
 
     /**
-     * The row of the content element this landmark stands for, when the
-     * template names neither a role nor a record (see adoptContentElement()).
+     * The row of the content element whose landmark this is, when the template
+     * names neither a role nor a record and that element asks for a landmark
+     * (see adoptContentElement()). It names the landmark.
      *
      * @var array<string, mixed>|null
      */
@@ -94,7 +95,7 @@ class LandmarkViewHelper extends AbstractTagBasedViewHelper
     {
         parent::initializeArguments();
         $this->registerRecordArguments(
-            'Name of field that stores the role. Together with recordUid and recordTableName it only annotates the element for structure analysis — no database fallback is performed. (Defaults to tx_mindfula11y_landmark)',
+            'Name of field that stores the role. It is read from the row of the content element being rendered, never from the database: with recordUid and recordTableName it only annotates the element for structure analysis. (Defaults to tx_mindfula11y_landmark)',
             'tx_mindfula11y_landmark',
         );
         $this->registerArgument('role', 'string', 'The landmark role value. Only the landmark roles are accepted; any other value is ignored. Without role and recordUid, the role, the record and the accessible name come from the content element being rendered; an empty role means no landmark.', false, null);
@@ -117,6 +118,10 @@ class LandmarkViewHelper extends AbstractTagBasedViewHelper
      * read from the row TYPO3 already loaded. An empty `role` counts as given
      * and means no landmark, and a row without the role column (a page's, for
      * one) is no such element.
+     *
+     * An element set to "None" keeps the name entered for an earlier role. It
+     * names nothing: on a `tagName="section"` it would make a region of an
+     * element that is to be no landmark.
      */
     private function adoptContentElement(): void
     {
@@ -130,10 +135,13 @@ class LandmarkViewHelper extends AbstractTagBasedViewHelper
             return;
         }
 
-        $this->contentElementRow = $row;
+        $role = (string)$row[(string)$this->arguments['recordColumnName']];
         $this->arguments['recordTableName'] = $record['tableName'];
         $this->arguments['recordUid'] = $record['uid'];
-        $this->arguments['role'] = (string)$row[(string)$this->arguments['recordColumnName']];
+        $this->arguments['role'] = $role;
+        if (AriaLandmark::tryFrom($role)?->value) {
+            $this->contentElementRow = $row;
+        }
     }
 
     /**
@@ -141,7 +149,8 @@ class LandmarkViewHelper extends AbstractTagBasedViewHelper
      * heading the element rendered ("Use heading as landmark name"), else by
      * the typed label. Only a heading that was output with an `id` can name
      * it — a hidden or empty one, or the heading of a child element, leaves
-     * the typed label. A name given in the template wins.
+     * the typed label. A name given in the template wins; an empty one is
+     * none (render() dropped it).
      *
      * Runs after the children rendered: the heading usually sits inside.
      */
@@ -160,7 +169,10 @@ class LandmarkViewHelper extends AbstractTagBasedViewHelper
             $this->tag->addAttribute('aria-labelledby', $headingId);
             return;
         }
-        $this->tag->addAttribute('aria-label', trim((string)($row['tx_mindfula11y_arialabel'] ?? '')));
+        $label = trim((string)($row['tx_mindfula11y_arialabel'] ?? ''));
+        if ($label !== '') {
+            $this->tag->addAttribute('aria-label', $label);
+        }
     }
 
     /**
@@ -180,6 +192,15 @@ class LandmarkViewHelper extends AbstractTagBasedViewHelper
         $this->tag->forceClosingTag(true);
         $content = $this->renderChildren();
 
+        // Never emit empty aria-label/aria-labelledby attributes. An empty value
+        // (e.g. a region landmark whose record has neither a header nor an explicit
+        // label) provides no accessible name and only adds noise to the markup.
+        foreach (['aria-label', 'aria-labelledby'] as $ariaAttribute) {
+            if ($this->tag->hasAttribute($ariaAttribute) && trim((string)$this->tag->getAttribute($ariaAttribute)) === '') {
+                $this->tag->removeAttribute($ariaAttribute);
+            }
+        }
+
         // Drop the accessible name unless the element actually conveys a
         // landmark. This follows the RESOLVED outcome, not the raw arguments:
         // an unrecognized role and a generic override (div, span, a custom
@@ -191,15 +212,6 @@ class LandmarkViewHelper extends AbstractTagBasedViewHelper
         } else {
             $this->tag->removeAttribute('aria-label');
             $this->tag->removeAttribute('aria-labelledby');
-        }
-
-        // Never emit empty aria-label/aria-labelledby attributes. An empty value
-        // (e.g. a region landmark whose record has neither a header nor an explicit
-        // label) provides no accessible name and only adds noise to the markup.
-        foreach (['aria-label', 'aria-labelledby'] as $ariaAttribute) {
-            if ($this->tag->hasAttribute($ariaAttribute) && trim((string)$this->tag->getAttribute($ariaAttribute)) === '') {
-                $this->tag->removeAttribute($ariaAttribute);
-            }
         }
 
         if ($this->isStructureAnalysisRequest()) {
