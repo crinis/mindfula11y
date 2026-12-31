@@ -126,7 +126,7 @@ final readonly class MissingAltTextFeatureRenderer
         $result = $this->altTextFinderService->findAltlessFileReferencePage(
             $context->pageId,
             $pageLevels,
-            $context->languageId,
+            $context->getListedLanguageId(),
             $context->pageTsConfig,
             $currentPage,
             self::ITEMS_PER_PAGE,
@@ -160,7 +160,7 @@ final readonly class MissingAltTextFeatureRenderer
             ]),
             // The listed language: an "All languages" reference inherits the
             // metadata text of the language the listing judged it by.
-            'languageId' => $context->languageId,
+            'languageId' => $context->getListedLanguageId(),
             'pagination' => $pagination,
             'paginator' => $paginator
         ]);

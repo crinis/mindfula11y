@@ -95,10 +95,12 @@ const isRecord = (value: unknown): boolean => {
         // landmark role); bound it like every other wire string so a hostile
         // frame cannot deliver an oversized or non-string payload member.
         (value.storedValue === undefined || isBoundedString(value.storedValue, 128)) &&
-        // The runner never resolves edit links; they are supplied only by the
-        // authenticated backend enrichment endpoint. Rejecting any non-empty
-        // wire value keeps a forged frame from injecting a clickable link.
-        value.editLink === ''
+        // The runner never resolves edit links or names a record; both are
+        // supplied only by the authenticated backend enrichment endpoint.
+        // Rejecting any wire value keeps a forged frame from injecting a
+        // clickable link or making a row read as another record.
+        value.editLink === '' &&
+        value.label === undefined
     );
 };
 

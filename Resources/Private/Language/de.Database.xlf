@@ -103,7 +103,7 @@
 			<trans-unit id="ttContent.columns.mindfula11y.landmark.items.region"
 				resname="ttContent.columns.mindfula11y.landmark.items.region">
 				<source>Important Section (only if none of the other options apply)</source>
-				<target>Wichtiger Bereich (nur wenn keine der anderen Optionen zutrifft)</target>
+				<target>Wichtiger Abschnitt (nur wenn keine der anderen Optionen zutrifft)</target>
 			</trans-unit>
 			<trans-unit id="ttContent.columns.mindfula11y.landmark.items.navigation"
 				resname="ttContent.columns.mindfula11y.landmark.items.navigation">
@@ -149,8 +149,8 @@
 			</trans-unit>
 			<trans-unit id="ttContent.columns.mindfula11y.ariaLabelledby.description"
 				resname="ttContent.columns.mindfula11y.ariaLabelledby.description">
-				<source>Uses the content element's heading as the accessible name for this landmark. Enable only when the element has a meaningful heading that identifies the landmark.</source>
-				<target>Verwendet die Überschrift des Inhaltselements als zugänglichen Namen für dieses Landmark. Aktivieren Sie die Option nur, wenn das Element eine aussagekräftige Überschrift hat, die das Landmark bezeichnet.</target>
+				<source>Uses the content element's heading as the accessible name for this landmark. Enable only when the element has a meaningful heading that identifies the landmark. If the element shows no heading, the custom name is used instead.</source>
+				<target>Verwendet die Überschrift des Inhaltselements als zugänglichen Namen für dieses Landmark. Aktivieren Sie die Option nur, wenn das Element eine aussagekräftige Überschrift hat, die das Landmark bezeichnet. Zeigt das Element keine Überschrift an, gilt stattdessen der benutzerdefinierte Name.</target>
 			</trans-unit>
 			
 			<!-- ARIA Label Field -->
@@ -161,8 +161,8 @@
 			</trans-unit>
 			<trans-unit id="ttContent.columns.mindfula11y.ariaLabel.description"
 				resname="ttContent.columns.mindfula11y.ariaLabel.description">
-				<source>Enter a concise, descriptive name for this landmark. Screen readers announce the name to help users understand the purpose of this section.</source>
-				<target>Geben Sie einen kurzen, aussagekräftigen Namen für dieses Landmark ein. Screenreader geben den Namen aus, damit Nutzer den Zweck dieses Bereichs verstehen können.</target>
+				<source>Enter a concise, descriptive name for this landmark. Screen readers announce the name to help users understand the purpose of this section. The name is used when "Use heading as landmark name" is switched off or the element shows no heading.</source>
+				<target>Geben Sie einen kurzen, aussagekräftigen Namen für dieses Landmark ein. Screenreader geben den Namen aus, damit Nutzer den Zweck dieses Bereichs verstehen können. Der Name gilt, wenn „Überschrift als Landmark-Name verwenden“ ausgeschaltet ist oder das Element keine Überschrift anzeigt.</target>
 			</trans-unit>
 
 			<!-- Scan ID Field -->

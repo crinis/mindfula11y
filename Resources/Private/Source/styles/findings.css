@@ -49,4 +49,11 @@
         border: 1px solid var(--mindfula11y-notice-border);
         border-radius: 999em;
     }
+
+    /* What the finding means and what to do about it, read below its pill. */
+    .finding-description {
+        max-inline-size: var(--mindfula11y-line-limit);
+        margin-block-start: var(--mindfula11y-space-3xs);
+        text-wrap: pretty;
+    }
 }

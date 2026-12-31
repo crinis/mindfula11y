@@ -134,7 +134,7 @@
 			</trans-unit>
 			<trans-unit id="ttContent.columns.mindfula11y.ariaLabelledby.description"
 				resname="ttContent.columns.mindfula11y.ariaLabelledby.description">
-				<source>Uses the content element's heading as the accessible name for this landmark. Enable only when the element has a meaningful heading that identifies the landmark.</source>
+				<source>Uses the content element's heading as the accessible name for this landmark. Enable only when the element has a meaningful heading that identifies the landmark. If the element shows no heading, the custom name is used instead.</source>
 			</trans-unit>
 			
 			<!-- ARIA Label Field -->
@@ -144,7 +144,7 @@
 			</trans-unit>
 			<trans-unit id="ttContent.columns.mindfula11y.ariaLabel.description"
 				resname="ttContent.columns.mindfula11y.ariaLabel.description">
-				<source>Enter a concise, descriptive name for this landmark. Screen readers announce the name to help users understand the purpose of this section.</source>
+				<source>Enter a concise, descriptive name for this landmark. Screen readers announce the name to help users understand the purpose of this section. The name is used when "Use heading as landmark name" is switched off or the element shows no heading.</source>
 			</trans-unit>
 			
 			<!-- Scan ID Field -->

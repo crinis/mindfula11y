@@ -269,8 +269,9 @@ let HeadingStructure = class extends StructureView {
   renderRow(node) {
     const isContainer = node.kind === "container";
     const isDemoted = node.kind === "demoted";
-    const label = node.label !== "" ? node.label : lll(
-      isContainer ? "mindfula11y.structure.headings.container" : "mindfula11y.structure.headings.unlabeled"
+    const label = node.label !== "" ? node.label : this.placeholderLabel(
+      isContainer ? "mindfula11y.structure.headings.container" : "mindfula11y.structure.headings.unlabeled",
+      node.record ?? node.childTypeRecord
     );
     const editable = node.record !== null && node.record.editLink !== "";
     const inRowErrors = this.inRowErrors(node);
@@ -290,14 +291,7 @@ let HeadingStructure = class extends StructureView {
     isContainer && !this.anchorsHeadings(node) ? html`<span class="note">${lll("mindfula11y.structure.headings.container.empty")}</span>` : nothing}
                 </span>
             </div>
-            ${this.renderChildLevelControl(node, label)}
-            <div class="meta">
-                ${renderViewportBadges(node.viewports)}
-                <span class="actions">
-                    ${editable && this.hasRecord(node) ? this.renderEditLink(node, label) : nothing}
-                    ${this.renderBusySpinner(node)}
-                </span>
-            </div>`;
+            ${this.renderChildLevelControl(node, label)} ${this.renderMeta(node, label, editable)}`;
     return this.renderHeadingRow({
       errors: inRowErrors,
       content,
@@ -308,6 +302,22 @@ let HeadingStructure = class extends StructureView {
       issueId: `issue-${node.id}`,
       issueOptions: (error) => ({ showViewports: !this.hasSameViewports(error, node) })
     });
+  }
+  /**
+   * The row's trailing cell: layout badges and actions. Left out when it
+   * would be empty — a grid item without content still takes a row gap.
+   */
+  renderMeta(node, label, editable) {
+    const badges = renderViewportBadges(node.viewports);
+    const editLink = editable && this.hasRecord(node) ? this.renderEditLink(node, label) : nothing;
+    const spinner = this.renderBusySpinner(node);
+    if (badges === nothing && editLink === nothing && spinner === nothing) {
+      return nothing;
+    }
+    return html`<div class="meta">
+            ${badges}
+            <span class="actions">${editLink} ${spinner}</span>
+        </div>`;
   }
   /** The single row shell used by issue-only, ordinary heading and hidden-container rows. */
   renderHeadingRow(options) {

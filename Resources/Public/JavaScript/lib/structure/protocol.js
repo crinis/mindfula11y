@@ -19,10 +19,11 @@ const isRecord = (value) => {
   return isObject(value) && isBoundedString(value.tableName, 128) && /^[a-zA-Z0-9_]+$/.test(value.tableName) && isBoundedString(value.columnName, 128) && /^[a-zA-Z0-9_]+$/.test(value.columnName) && typeof value.uid === "number" && Number.isInteger(value.uid) && value.uid > 0 && // storedValue is a column value ('', 'h1'…'h6', 'p', 'div', a
   // landmark role); bound it like every other wire string so a hostile
   // frame cannot deliver an oversized or non-string payload member.
-  (value.storedValue === void 0 || isBoundedString(value.storedValue, 128)) && // The runner never resolves edit links; they are supplied only by the
-  // authenticated backend enrichment endpoint. Rejecting any non-empty
-  // wire value keeps a forged frame from injecting a clickable link.
-  value.editLink === "";
+  (value.storedValue === void 0 || isBoundedString(value.storedValue, 128)) && // The runner never resolves edit links or names a record; both are
+  // supplied only by the authenticated backend enrichment endpoint.
+  // Rejecting any wire value keeps a forged frame from injecting a
+  // clickable link or making a row read as another record.
+  value.editLink === "" && value.label === void 0;
 };
 const hasValidNodeBase = (value, availableValues) => isBoundedString(value.id, 512) && typeof value.documentOrder === "number" && Number.isInteger(value.documentOrder) && isBoundedString(value.label) && isStringMap(availableValues) && isRecord(value.record) && isViewportList(value.viewports) && Array.isArray(value.errors) && value.errors.length <= MAX_ANALYSIS_ITEMS && value.errors.every(isError) && Array.isArray(value.children);
 const isHeadingNode = (value, depth, counter) => {

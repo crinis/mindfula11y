@@ -181,6 +181,106 @@ final class AccessibilityModuleControllerTest extends AbstractAuthorizationTestC
     }
 
     /**
+     * The selected language is remembered across pages. A page that has no
+     * translation in it is listed in the default language — filtering by the
+     * remembered language would report "nothing missing" there, with no
+     * language menu to show why. The links keep the remembered language, so a
+     * translated page opens in it again.
+     */
+    public function testPageWithoutTheSelectedTranslationListsTheDefaultLanguage(): void
+    {
+        $this->getConnectionPool()->getConnectionForTable('pages')->delete('pages', ['uid' => 30]);
+        $this->insertAltlessReferences(1);
+        $this->logInBackendUser(2);
+
+        $html = $this->body($this->mainAction($this->buildModuleRequest(10, [
+            'feature' => 'missingAltText',
+            'languageId' => 1,
+        ])));
+
+        self::assertMatchesRegularExpression('/<mindfula11y-altless-file-reference[^>]*\suid="1000"/', $html);
+        self::assertStringContainsString('languageId=1', $html, 'links keep the remembered language');
+        self::assertStringNotContainsString('languageId=0', $html);
+    }
+
+    /** The overview counts what the Missing Alternative Texts view lists. */
+    public function testOverviewOfAPageWithoutTheSelectedTranslationCountsTheDefaultLanguage(): void
+    {
+        $this->getConnectionPool()->getConnectionForTable('pages')->delete('pages', ['uid' => 30]);
+        $this->insertAltlessReferences(3);
+        $this->logInBackendUser(2);
+
+        $html = $this->body($this->mainAction($this->buildModuleRequest(10, ['languageId' => 1])));
+
+        self::assertMatchesRegularExpression('/<mindfula11y-notice state="warning" count="[3-9]"/', $html);
+    }
+
+    /**
+     * Access follows the language that is listed. User 6 may only use the
+     * default language: on a page without a French translation the remembered
+     * French selection lists default-language records, never French ones a
+     * free-mode element left on the page.
+     */
+    public function testAccessIsCheckedForTheListedLanguage(): void
+    {
+        $this->getConnectionPool()->getConnectionForTable('pages')->delete('pages', ['uid' => 30]);
+        $this->insertAltlessReferences(1);
+        $this->getConnectionPool()->getConnectionForTable('sys_file_reference')->insert('sys_file_reference', [
+            'uid' => 2000,
+            'pid' => 10,
+            'uid_local' => 1,
+            'uid_foreign' => 100,
+            'tablenames' => 'tt_content',
+            'fieldname' => 'assets',
+            'sys_language_uid' => 1,
+            'alternative' => '',
+        ]);
+        $this->logInBackendUser(6);
+
+        $response = $this->mainAction($this->buildModuleRequest(10, [
+            'feature' => 'missingAltText',
+            'languageId' => 1,
+        ]));
+
+        self::assertSame(200, $response->getStatusCode());
+        $html = $this->body($response);
+        self::assertMatchesRegularExpression('/<mindfula11y-altless-file-reference[^>]*\suid="1000"/', $html);
+        self::assertDoesNotMatchRegularExpression('/<mindfula11y-altless-file-reference[^>]*\suid="2000"/', $html);
+    }
+
+    /**
+     * User 11 may only use French. A page without a French translation is
+     * listed in the default language, which that user may not see.
+     */
+    public function testListedDefaultLanguageIsDeniedToATranslationOnlyUser(): void
+    {
+        $this->logInBackendUser(11);
+
+        $response = $this->mainAction($this->buildModuleRequest(11, ['languageId' => 1]));
+
+        self::assertSame(403, $response->getStatusCode());
+    }
+
+    /**
+     * The language menu marks the language that is listed: on a page without
+     * the remembered translation that is the default language.
+     */
+    public function testLanguageMenuMarksTheListedLanguage(): void
+    {
+        $this->writeDefaultSiteConfiguration(['languages' => [
+            ['languageId' => 0, 'title' => 'English', 'enabled' => true, 'locale' => 'en_US.UTF-8', 'base' => '/'],
+            ['languageId' => 1, 'title' => 'French', 'enabled' => true, 'locale' => 'fr_FR.UTF-8', 'base' => '/fr/'],
+            ['languageId' => 2, 'title' => 'German', 'enabled' => true, 'locale' => 'de_DE.UTF-8', 'base' => '/de/'],
+        ]]);
+        $this->logInBackendUser(1);
+
+        // Page 10 is translated into French, not into German.
+        $html = $this->body($this->mainAction($this->buildModuleRequest(10, ['languageId' => 2])));
+
+        self::assertMatchesRegularExpression('/languageId=0[^>]*>(?:(?!<\/a>).)*actions-(?:dot|check|circle)/s', $html);
+    }
+
+    /**
      * currentPage is a GET parameter: an extreme value saturates the int cast at
      * PHP_INT_MAX, so the offset multiplication would overflow to a float and
      * fatal on the int-typed finder parameter. The renderer must clamp to the

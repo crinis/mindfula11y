@@ -38,6 +38,7 @@ final readonly class ModuleContext
 {
     /**
      * @param array<string, mixed> $pageInfo Access-checked default-language page record.
+     * @param int $languageId The selected language; see getListedLanguageId() for the one that is listed.
      * @param array<string, mixed>|null $localizedPageInfo Localized page record when the page is translated.
      * @param array<string, mixed> $pageTsConfig Converted Page TSconfig for the page.
      */
@@ -52,6 +53,19 @@ final readonly class ModuleContext
         public ?array $localizedPageInfo,
         public array $pageTsConfig,
     ) {}
+
+    /**
+     * The language whose records are listed and analysed: the selected one
+     * when the page is translated into it, the default language otherwise.
+     *
+     * `languageId` is the editor's selection, remembered across pages and
+     * carried by the links; a page without that translation has no records in
+     * it, and no language menu entry to leave it by.
+     */
+    public function getListedLanguageId(): int
+    {
+        return null === $this->localizedPageInfo ? 0 : $this->languageId;
+    }
 
     /**
      * The record previews are built from: the localized page record when the

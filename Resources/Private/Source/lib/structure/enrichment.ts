@@ -20,6 +20,8 @@ export interface StructureRecordRequest {
 
 export interface StructureRecordMetadata extends StructureRecordRequest {
     editLink: string;
+    /** What the record is (type and title); may be empty. */
+    label: string;
     availableValues: Record<string, string>;
 }
 
@@ -62,7 +64,14 @@ export const collectRecordRequests = (analysis: StructureAnalysis): StructureRec
     return Array.from(records.values());
 };
 
-/** Attaches the backend-resolved edit link to the node and hands its select items to the domain setter. */
+/** The record with what only the backend knows about it: its edit link and what it is. */
+const enrichRecord = (record: RecordReference, metadata: StructureRecordMetadata): RecordReference => ({
+    ...record,
+    editLink: metadata.editLink,
+    label: metadata.label,
+});
+
+/** Attaches the backend-resolved record details to the node and hands its select items to the domain setter. */
 const enrichNode = (
     node: { record: RecordReference | null },
     metadata: ReadonlyMap<string, StructureRecordMetadata>,
@@ -76,15 +85,15 @@ const enrichNode = (
     if (value === undefined) {
         return;
     }
-    node.record = { ...record, editLink: value.editLink };
+    node.record = enrichRecord(record, value);
     applyValues(value.availableValues);
 };
 
 /**
  * Mutates `analysis` in place: sets `availableTypes`/`availableRoles` and
- * `record.editLink` on every node whose record matches an entry in
- * `metadata` — and, for headings, `availableChildTypes` and
- * `childTypeRecord.editLink` for the container-owned child-type column;
+ * `record.editLink`/`record.label` on every node whose record matches an entry
+ * in `metadata` — and, for headings, `availableChildTypes` and the same
+ * record details on `childTypeRecord` for the container-owned child-type column;
  * nodes without a match (or without a record) are left as-is.
  */
 export const applyRecordMetadata = (
@@ -99,7 +108,7 @@ export const applyRecordMetadata = (
             const childValue =
                 node.childTypeRecord === null ? undefined : metadata.get(recordKey(node.childTypeRecord));
             if (node.childTypeRecord !== null && childValue !== undefined) {
-                node.childTypeRecord = { ...node.childTypeRecord, editLink: childValue.editLink };
+                node.childTypeRecord = enrichRecord(node.childTypeRecord, childValue);
                 node.availableChildTypes = childValue.availableValues;
             }
         });

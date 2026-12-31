@@ -94,6 +94,34 @@ describe('LandmarkStructure', () => {
         expect(head(view, 'nav-1')?.querySelector('[data-locked]')).not.toBeNull();
     });
 
+    it('tells landmarks without a name apart by what their record is', async () => {
+        const view = await mount([
+            makeNode('named', { record: makeRecord({ label: 'Menu – Footer' }) }),
+            makeNode('unnamed', { label: '', record: makeRecord({ label: 'Text – Offers' }) }),
+            makeNode('unknown', { label: '' }),
+        ]);
+
+        const name = (nodeId: string): string => head(view, nodeId)?.querySelector('.name')?.textContent?.trim() ?? '';
+
+        expect(name('named')).toBe('Main menu');
+        expect(name('unnamed')).toBe('mindfula11y.structure.landmarks.unlabelledLandmark: Text – Offers');
+        expect(name('unknown')).toBe('mindfula11y.structure.landmarks.unlabelledLandmark');
+    });
+
+    it('names the layout only on a landmark that is missing in the other one', async () => {
+        // A badge pair on every row says nothing: the page is always checked
+        // in both layouts, so only the exception carries information.
+        const view = await mount([
+            makeNode('both', { viewports: ['mobile', 'desktop'] }),
+            makeNode('desktop-only', { viewports: ['desktop'] }),
+        ]);
+
+        expect(head(view, 'both')?.querySelector('.viewports')).toBeNull();
+        expect(head(view, 'desktop-only')?.querySelector('.viewports')?.textContent).toContain(
+            'mindfula11y.structure.viewport.desktop',
+        );
+    });
+
     it('sends the editor back to this view when the record form is closed', async () => {
         // Without a return URL "Close" in the record form lands in another
         // module, and the editor has to find the page's structure again.

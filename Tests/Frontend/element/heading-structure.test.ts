@@ -97,6 +97,57 @@ describe('HeadingStructure', () => {
         expect(view.renderRoot.querySelector('.empty')).not.toBeNull();
     });
 
+    it('tells rows without a text of their own apart by what their record is', async () => {
+        // Three elements without a heading used to read alike, with nothing
+        // but their edit links to tell them apart.
+        const view = await mount([
+            makeNode('own-record', {
+                kind: 'container',
+                label: '',
+                record: { ...makeRecord('tx_mindfula11y_headingtype'), label: 'Accordion – FAQ' },
+            }),
+            makeNode('child-record', {
+                kind: 'container',
+                label: '',
+                childTypeRecord: { ...makeRecord('tx_mindfula11y_childheadingtype'), label: 'Tiles' },
+            }),
+            makeNode('unknown', { kind: 'container', label: '' }),
+            makeNode('empty-heading', { label: '', record: { ...makeRecord('header_layout'), label: 'Text – Intro' } }),
+        ]);
+
+        const text = (nodeId: string): string =>
+            view.renderRoot
+                .querySelector(`[data-node-id="${nodeId}"] .text`)
+                ?.textContent?.replace(/\s+/g, ' ')
+                .trim() ?? '';
+
+        const placeholder = 'mindfula11y.structure.headings.container';
+        expect(text('own-record').startsWith(`${placeholder}: Accordion – FAQ`)).toBe(true);
+        expect(text('child-record').startsWith(`${placeholder}: Tiles`)).toBe(true);
+        expect(text('unknown').startsWith(placeholder)).toBe(true);
+        expect(text('unknown')).not.toContain(`${placeholder}: `);
+        expect(text('empty-heading')).toBe('mindfula11y.structure.headings.unlabeled: Text – Intro');
+    });
+
+    it('renders no meta cell for a row with neither a layout badge nor an action', async () => {
+        // The cell is a grid item: left empty it still takes a gap of the
+        // row, which a heading found in both layouts and not editable here
+        // (written in a text field, say) would show as stray space.
+        const view = await mount([
+            makeNode('plain', { viewports: ['mobile', 'desktop'] }),
+            makeNode('one-layout', { viewports: ['mobile'] }),
+            makeNode('editable', { viewports: ['mobile', 'desktop'], record: makeRecord('header_layout') }),
+        ]);
+
+        const meta = (nodeId: string): Element | null =>
+            view.renderRoot.querySelector(`[data-node-id="${nodeId}"] > .meta`);
+
+        expect(meta('plain')).toBeNull();
+        expect(meta('one-layout')?.querySelector('.viewports')).not.toBeNull();
+        expect(meta('editable')?.querySelector('a[data-control="edit"]')).not.toBeNull();
+        expect(meta('editable')?.querySelector('.viewports')).toBeNull();
+    });
+
     /** The decorative lanes of a list item, an empty lane (nothing drawn) reading as 'none'. */
     const laneStates = (node: HTMLElement): string[] =>
         Array.from(node.querySelectorAll(':scope > [aria-hidden="true"] > *')).map(

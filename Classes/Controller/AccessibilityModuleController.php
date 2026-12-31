@@ -124,12 +124,12 @@ final readonly class AccessibilityModuleController
         $languageId = max(0, (int)$moduleData->get('languageId', 0));
         $localizedPageInfo = $this->pagePreviewService->getLocalizedPageRecord($pageId, $languageId);
 
-        // Access is checked against the requested language itself — even when
-        // the page has no translation in it, because the record queries still
-        // filter by the raw value (free-mode records of translated descendants
-        // would otherwise be listed for editors without access to that
-        // language). Only the preview record falls back to the default language.
-        if (!$this->permissionService->checkLanguageAccess($languageId)) {
+        // A page without a translation in the selected language is listed in
+        // the default language (ModuleContext::getListedLanguageId()), and
+        // access is checked for that same language: check and record queries
+        // must never run on different languages, or free-mode records of a
+        // language the editor may not access would be listed.
+        if (!$this->permissionService->checkLanguageAccess(null === $localizedPageInfo ? 0 : $languageId)) {
             // Try to find the first available language that the user has access to
             $site = $request->getAttribute('site');
             $availableLanguageId = $this->backendPageLanguageService->getFirstSelectableLanguageId(
@@ -226,7 +226,7 @@ final readonly class AccessibilityModuleController
                 'href' => $this->menuBuilder->buildMenuItemUri($context, [
                     'languageId' => $language->getLanguageId(),
                 ]),
-                'active' => $language->getLanguageId() === $context->languageId,
+                'active' => $language->getLanguageId() === $context->getListedLanguageId(),
             ];
         }
 

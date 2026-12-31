@@ -1,5 +1,6 @@
 import { lll } from "@typo3/core/lit-helper.js";
 import { html, nothing } from "lit";
+import { STRUCTURE_VIEWPORT_ORDER } from "./structure/types.js";
 import { IMPACT_ORDER } from "./types.js";
 const renderExternalLink = (options) => html`<a class=${options.className ?? nothing} href=${options.href} target="_blank" rel="noreferrer">
         ${options.content}
@@ -56,23 +57,25 @@ function renderSeverityChip(severity, labelKey, ...labelArguments) {
         ></typo3-backend-icon>
         ${renderSeverityLabel(severity, labelKey, ...labelArguments)}`;
 }
-const renderFindingPill = (severity, onSelect, content) => html`<li>
+const renderFindingPill = (severity, onSelect, content, description) => html`<li>
         <button
             type="button"
             class="notice finding"
             data-state=${impactState(severity)}
             data-variant="pill"
+            aria-describedby=${description?.id ?? nothing}
             @click=${onSelect}
         >
             ${content}
         </button>
+        ${description === void 0 ? nothing : html`<p class="finding-description" id=${description.id}>${description.text}</p>`}
     </li>`;
-const renderViewportBadges = (viewports) => html`<span class="viewports">
-        <span class="sr-only">${lll("mindfula11y.structure.viewports")}: </span>
-        ${viewports.map(
+const renderViewportBadges = (viewports) => STRUCTURE_VIEWPORT_ORDER.every((viewport) => viewports.includes(viewport)) ? nothing : html`<span class="viewports">
+              <span class="sr-only">${lll("mindfula11y.structure.viewports")}: </span>
+              ${viewports.map(
   (viewport) => html`<span class="viewport">${lll(`mindfula11y.structure.viewport.${viewport}`)}</span>`
 )}
-    </span>`;
+          </span>`;
 const renderNoticeBody = (view) => html`<span>
         <span class="notice-title">${view.title}</span>
         ${view.description}

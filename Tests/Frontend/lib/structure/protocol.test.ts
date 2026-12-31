@@ -264,6 +264,50 @@ describe('structure-analysis-protocol guards', () => {
         ).toBe(false);
     });
 
+    it('rejects a record that names itself', () => {
+        // What a record is (content type and title) is supplied only by the
+        // authenticated backend enrichment; a forged frame must not make a row
+        // read as another record.
+        const node = {
+            id: 'container',
+            documentOrder: 0,
+            kind: 'container',
+            level: 0,
+            label: '',
+            availableTypes: {},
+            availableChildTypes: {},
+            record: {
+                tableName: 'tt_content',
+                columnName: 'header',
+                uid: 1,
+                editLink: '',
+                label: 'Text – Imprint',
+            },
+            childTypeRecord: null,
+            relationId: 'rel-container',
+            relation: null,
+            skippedLevels: 0,
+            viewports: ['mobile'],
+            errors: [],
+            children: [],
+        };
+
+        expect(
+            isStructureAnalysisResultMessage(
+                {
+                    protocol: STRUCTURE_ANALYSIS_PROTOCOL,
+                    type: 'result',
+                    requestId: REQUEST_ID,
+                    viewport: 'mobile',
+                    headings: { nodes: [node], errors: [] },
+                    landmarks: null,
+                },
+                REQUEST_ID,
+                'mobile',
+            ),
+        ).toBe(false);
+    });
+
     it('rejects a record whose storedValue exceeds the wire bound', () => {
         const node = {
             id: 'container',

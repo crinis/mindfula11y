@@ -69,7 +69,7 @@ class StructureAnalysisApi {
     if (!isObject(value)) {
       return false;
     }
-    return typeof value.tableName === "string" && typeof value.columnName === "string" && typeof value.uid === "number" && Number.isInteger(value.uid) && typeof value.editLink === "string" && isStringMap(value.availableValues);
+    return typeof value.tableName === "string" && typeof value.columnName === "string" && typeof value.uid === "number" && Number.isInteger(value.uid) && typeof value.editLink === "string" && typeof value.label === "string" && isStringMap(value.availableValues);
   }
 }
 export {

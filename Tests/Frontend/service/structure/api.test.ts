@@ -51,6 +51,7 @@ describe('StructureAnalysisApi', () => {
                 records: body.records.map((record) => ({
                     ...record,
                     editLink: `/edit/${record.uid}`,
+                    label: `Text – Record ${record.uid}`,
                     availableValues: { h2: 'H2' },
                 })),
             }),
@@ -163,6 +164,18 @@ describe('StructureAnalysisApi', () => {
             await expect(fetching).rejects.toMatchObject({ code: 'enrich' });
         });
 
+        it('rejects editing metadata that does not say what the record is', async () => {
+            ajaxPost.mockReturnValue({
+                resolve: async () => ({
+                    records: [{ ...request(1), editLink: '/edit/1', availableValues: {}, label: 7 }],
+                }),
+            });
+
+            await expect(
+                new StructureAnalysisApi().fetchRecordMetadata([request(1)], { signal: new AbortController().signal }),
+            ).rejects.toMatchObject({ code: 'enrich' });
+        });
+
         it('rejects with an enrich error when the backend AJAX route is not registered', async () => {
             Reflect.set(globalThis, 'TYPO3', { settings: { ajaxUrls: {} } });
 
@@ -189,6 +202,7 @@ describe('StructureAnalysisApi', () => {
                 columnName: 'header_layout',
                 uid: 201,
                 editLink: '/edit/201',
+                label: 'Text – Record 201',
                 availableValues: { h2: 'H2' },
             });
         });

@@ -410,7 +410,7 @@
             </trans-unit>
             <trans-unit id="structure.headings.error.skippedLevel.description"
                 resname="structure.headings.error.skippedLevel.description">
-                <source>Heading levels should not be skipped. For example, an &lt;h2&gt; should not be followed directly by an &lt;h4&gt; without an intervening &lt;h3&gt;. Proper heading structure helps screen reader users understand the content hierarchy.</source>
+                <source>Heading levels should not be skipped. For example, an &lt;h2&gt; should not be followed directly by an &lt;h4&gt; without an intervening &lt;h3&gt;. Proper heading structure helps screen reader users understand the content hierarchy. Change the level of the heading after the gap; for headings inside an element, change that element's "Headings inside" level.</source>
             </trans-unit>
             <trans-unit id="structure.headings.error.skippedLevel.inline"
                 resname="structure.headings.error.skippedLevel.inline">

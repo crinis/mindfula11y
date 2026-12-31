@@ -69,6 +69,11 @@ final readonly class OverviewViewStateFactory
     public function build(int $pageId, int $languageId, array $pageInfo, ?array $localizedPageInfo, array $pageTsConfig): array
     {
         $finalPageInfo = ModuleContext::previewPageInfo($pageInfo, $localizedPageInfo);
+        // The preview is built from $finalPageInfo: a page without a
+        // translation in the selected language falls back to the
+        // default-language record, so the count and the structure analysis
+        // target language 0 as well. The links keep the selected language.
+        $listedLanguageId = null === $localizedPageInfo ? 0 : $languageId;
 
         // Let PreviewUriBuilder decide if a preview can be built. It returns null when a preview is not available.
         $previewUri = PreviewUriBuilder::create($finalPageInfo)->buildUri();
@@ -85,7 +90,7 @@ final readonly class OverviewViewStateFactory
             $fileReferenceCount = $this->altTextFinderService->countAltlessFileReferences(
                 $pageId,
                 0,
-                $languageId,
+                $listedLanguageId,
                 $pageTsConfig,
                 $filterFileMetaData
             );
@@ -112,11 +117,7 @@ final readonly class OverviewViewStateFactory
 
         return [
             'pageId' => $pageId,
-            // The preview is built from $finalPageInfo; when the page has no
-            // translation in the selected language it falls back to the
-            // default-language record, so the structure analysis must target
-            // language 0 to match that preview URL.
-            'languageId' => null === $localizedPageInfo ? 0 : $languageId,
+            'languageId' => $listedLanguageId,
             'fileReferenceCount' => $fileReferenceCount,
             'previewUrl' => (null !== $previewUri ? (string)$previewUri : null),
             'missingAltTextUri' => $missingAltTextUri,

@@ -22,6 +22,7 @@ declare(strict_types=1);
 
 namespace MindfulMarkup\MindfulA11y\Controller;
 
+use MindfulMarkup\MindfulA11y\Service\BackendUserProvider;
 use MindfulMarkup\MindfulA11y\Service\ModuleSettingsService;
 use MindfulMarkup\MindfulA11y\Service\PermissionService;
 use Psr\Http\Message\ResponseInterface;
@@ -46,6 +47,7 @@ final readonly class StructureAnalysisEnrichmentAjaxController
 
     public function __construct(
         private PermissionService $permissionService,
+        private BackendUserProvider $backendUserProvider,
         private ModuleSettingsService $moduleSettingsService,
         private FormDataCompiler $formDataCompiler,
         private UriBuilder $backendUriBuilder,
@@ -142,18 +144,43 @@ final readonly class StructureAnalysisEnrichmentAjaxController
             $editLink = (string)$this->backendUriBuilder->buildUriFromRoute('record_edit', [
                 'edit' => [$tableName => [$uid => 'edit']],
             ]);
+            $label = $this->describeRecord($tableName, $record, $formData);
             foreach ($columnNames as $columnName) {
                 $metadata[] = [
                     'tableName' => $tableName,
                     'columnName' => $columnName,
                     'uid' => $uid,
                     'editLink' => $editLink,
+                    'label' => $label,
                     'availableValues' => $this->extractSelectItems($formData, $columnName),
                 ];
             }
         }
 
         return new JsonResponse(['records' => $metadata]);
+    }
+
+    /**
+     * What the record is, for a row that has no text of its own (an element
+     * rendering no heading, a landmark without a name): its type as the record
+     * form names it and its title as the list module crops it, either of
+     * which may be missing.
+     *
+     * @param array<string, mixed> $record
+     * @param array<string, mixed> $formData
+     */
+    private function describeRecord(string $tableName, array $record, array $formData): string
+    {
+        $typeColumn = (string)($formData['processedTca']['ctrl']['type'] ?? '');
+        $typeLabel = $typeColumn === ''
+            ? ''
+            : ($this->extractSelectItems($formData, $typeColumn)[(string)($formData['recordTypeValue'] ?? '')] ?? '');
+        $title = GeneralUtility::fixed_lgd_cs(
+            BackendUtility::getRecordTitle($tableName, $record, false, false),
+            (int)($this->backendUserProvider->get()->uc['titleLen'] ?? 50),
+        );
+
+        return implode(' – ', array_filter([trim($typeLabel), trim($title)], static fn(string $part): bool => $part !== ''));
     }
 
     /**

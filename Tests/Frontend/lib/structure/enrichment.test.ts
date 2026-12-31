@@ -120,6 +120,7 @@ describe('applyRecordMetadata', () => {
                     columnName: 'header_layout',
                     uid: 1,
                     editLink: '/edit/1',
+                    label: 'Text – Imprint',
                     availableValues: { h2: 'H2' },
                 },
             ],
@@ -133,6 +134,7 @@ describe('applyRecordMetadata', () => {
             columnName: 'header_layout',
             uid: 1,
             editLink: '/edit/1',
+            label: 'Text – Imprint',
         });
         // Non-matching node is left untouched.
         expect(unmatched.availableTypes).toEqual({});
@@ -151,6 +153,7 @@ describe('applyRecordMetadata', () => {
                     columnName: 'menu_layout',
                     uid: 5,
                     editLink: '/edit/5',
+                    label: 'Menu – Footer',
                     availableValues: { nav: 'Navigation' },
                 },
             ],
@@ -194,6 +197,7 @@ describe('applyRecordMetadata', () => {
                     columnName: 'tx_mindfula11y_childheadingtype',
                     uid: 5,
                     editLink: '/edit/5',
+                    label: 'Accordion – FAQ',
                     availableValues: { '': 'Automatic', h3: 'H3' },
                 },
             ],
@@ -201,6 +205,7 @@ describe('applyRecordMetadata', () => {
         applyRecordMetadata(analysis, metadata);
 
         expect(node.childTypeRecord?.editLink).toBe('/edit/5');
+        expect(node.childTypeRecord?.label).toBe('Accordion – FAQ');
         expect(node.childTypeRecord?.storedValue).toBe('');
         expect(node.availableChildTypes).toEqual({ '': 'Automatic', h3: 'H3' });
     });

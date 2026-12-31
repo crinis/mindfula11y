@@ -46,6 +46,12 @@ export interface RecordReference {
     uid: number;
     editLink: string;
     /**
+     * What the record is — its type and title as the backend names them
+     * ("Accordion – FAQ") — for a row that has no text of its own. Set only by
+     * the backend enrichment, for records the editor may edit.
+     */
+    label?: string;
+    /**
      * The column's stored value when it can differ from what the rendered element
      * implies — emitted for headings whose level derives from a container's
      * child-type column (empty string = "automatic"). Absent for ordinary records,

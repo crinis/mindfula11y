@@ -324,15 +324,17 @@ let Structure = class extends LitElement {
       return nothing;
     }
     return html`<ul class="findings" aria-label=${lll("mindfula11y.structureErrors")}>
-            ${findings.map(
-      (finding) => renderFindingPill(
+            ${findings.map((finding, index) => {
+      const description = lll(`${finding.key}.description`);
+      return renderFindingPill(
         finding.severity,
         () => this.focusFinding(tab, finding.key),
         html`${renderSeverityChip(finding.severity, finding.key)}
                     <strong class="finding-count">${lll("mindfula11y.structure.findingCount", finding.count)}</strong>
-                    ${renderViewportBadges(finding.viewports)}`
-      )
-    )}
+                    ${renderViewportBadges(finding.viewports)}`,
+        description === "" ? void 0 : { id: `finding-description-${tab}-${index}`, text: description }
+      );
+    })}
         </ul>`;
   }
   tabLabel(tab) {

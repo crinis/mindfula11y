@@ -502,8 +502,8 @@
                 <target>Überschriftenebenen übersprungen.</target>
             </trans-unit>
             <trans-unit id="structure.headings.error.skippedLevel.description" resname="structure.headings.error.skippedLevel.description">
-                <source>Heading levels should not be skipped. For example, an &lt;h2&gt; should not be followed directly by an &lt;h4&gt; without an intervening &lt;h3&gt;. Proper heading structure helps screen reader users understand the content hierarchy.</source>
-                <target>Überschriftenebenen sollten nicht übersprungen werden. Auf eine &lt;h2&gt; sollte beispielsweise nicht direkt eine &lt;h4&gt; folgen, ohne eine dazwischenliegende &lt;h3&gt;. Eine korrekte Überschriftenstruktur hilft Screenreader-Nutzern, die inhaltliche Hierarchie zu verstehen.</target>
+                <source>Heading levels should not be skipped. For example, an &lt;h2&gt; should not be followed directly by an &lt;h4&gt; without an intervening &lt;h3&gt;. Proper heading structure helps screen reader users understand the content hierarchy. Change the level of the heading after the gap; for headings inside an element, change that element's "Headings inside" level.</source>
+                <target>Überschriftenebenen sollten nicht übersprungen werden. Auf eine &lt;h2&gt; sollte beispielsweise nicht direkt eine &lt;h4&gt; folgen, ohne eine dazwischenliegende &lt;h3&gt;. Eine korrekte Überschriftenstruktur hilft Screenreader-Nutzern, die inhaltliche Hierarchie zu verstehen. Ändern Sie die Ebene der Überschrift nach der Lücke; bei Überschriften innerhalb eines Elements ändern Sie dessen Ebene „Überschriften innerhalb“.</target>
             </trans-unit>
             <trans-unit id="structure.headings.error.skippedLevel.inline" resname="structure.headings.error.skippedLevel.inline">
                 <source>Missing heading level %d — the following heading skips a level.</source>

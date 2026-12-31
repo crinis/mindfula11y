@@ -25,6 +25,11 @@ const collectRecordRequests = (analysis) => {
   }
   return Array.from(records.values());
 };
+const enrichRecord = (record, metadata) => ({
+  ...record,
+  editLink: metadata.editLink,
+  label: metadata.label
+});
 const enrichNode = (node, metadata, applyValues) => {
   const record = node.record;
   if (record === null) {
@@ -34,7 +39,7 @@ const enrichNode = (node, metadata, applyValues) => {
   if (value === void 0) {
     return;
   }
-  node.record = { ...record, editLink: value.editLink };
+  node.record = enrichRecord(record, value);
   applyValues(value.availableValues);
 };
 const applyRecordMetadata = (analysis, metadata) => {
@@ -45,7 +50,7 @@ const applyRecordMetadata = (analysis, metadata) => {
       });
       const childValue = node.childTypeRecord === null ? void 0 : metadata.get(recordKey(node.childTypeRecord));
       if (node.childTypeRecord !== null && childValue !== void 0) {
-        node.childTypeRecord = { ...node.childTypeRecord, editLink: childValue.editLink };
+        node.childTypeRecord = enrichRecord(node.childTypeRecord, childValue);
         node.availableChildTypes = childValue.availableValues;
       }
     });

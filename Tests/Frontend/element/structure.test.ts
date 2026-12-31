@@ -183,6 +183,23 @@ describe('Structure', () => {
         expect(count?.closest(FINDINGS_LIST)).not.toBeNull();
     });
 
+    it('explains each finding once, below its pill', async () => {
+        // The title alone ("Skipped heading levels.") names the problem; why
+        // it matters and what to do is said once per kind of finding here,
+        // not on every affected row.
+        const view = await render({ analysis: twoHeadingErrors });
+
+        const items = view.renderRoot.querySelectorAll(`${FINDINGS_LIST} > li`);
+        const button = items[0]?.querySelector('button');
+        const description = items[0]?.querySelector('p');
+
+        expect(items).toHaveLength(1);
+        expect(description?.textContent?.trim()).toBe('mindfula11y.structure.headings.error.emptyHeadings.description');
+        expect(button?.textContent).not.toContain('.description');
+        expect(button?.getAttribute('aria-describedby')).toBe(description?.id);
+        expect(description?.id).not.toBe('');
+    });
+
     it('summarizes the analysis as a standardized status row', async () => {
         const view = await render({ analysis: twoHeadingErrors });
 

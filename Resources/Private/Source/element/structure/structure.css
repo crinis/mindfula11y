@@ -84,4 +84,16 @@
          */
         margin-block-start: var(--mindfula11y-space-xs);
     }
+
+    /*
+     * Every structure finding explains itself, so the pills stack instead of
+     * wrapping in a row: each is one item, the pill and its description. The
+     * last description is running text and needs air before the view's frame,
+     * which a row of pills did not.
+     */
+    .findings {
+        flex-direction: column;
+        gap: var(--mindfula11y-space-xs);
+        margin-block-end: var(--mindfula11y-space-xs);
+    }
 }

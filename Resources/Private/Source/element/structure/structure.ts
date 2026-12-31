@@ -458,15 +458,19 @@ export class Structure extends LitElement {
             return nothing;
         }
         return html`<ul class="findings" aria-label=${lll('mindfula11y.structureErrors')}>
-            ${findings.map((finding) =>
-                renderFindingPill(
+            ${findings.map((finding, index) => {
+                // Said once per kind of finding, not on each affected row:
+                // why it matters and what to do about it.
+                const description = lll(`${finding.key}.description`);
+                return renderFindingPill(
                     finding.severity,
                     (): void => this.focusFinding(tab, finding.key),
                     html`${renderSeverityChip(finding.severity, finding.key)}
                     <strong class="finding-count">${lll('mindfula11y.structure.findingCount', finding.count)}</strong>
                     ${renderViewportBadges(finding.viewports)}`,
-                ),
-            )}
+                    description === '' ? undefined : { id: `finding-description-${tab}-${index}`, text: description },
+                );
+            })}
         </ul>`;
     }
 

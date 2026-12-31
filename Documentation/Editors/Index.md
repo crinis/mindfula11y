@@ -26,8 +26,9 @@ is what visitors and screen readers get. The page is checked in a mobile and a d
 A page that only redirects, such as a shortcut or a link to an external URL, shows no content of
 its own. The Overview says so instead of showing a tree; check the page it leads to.
 
-Findings, such as a skipped heading level or two landmarks with the same name, appear above the
-tree and on the affected rows. **Mobile** and **Desktop** labels show which layout they apply to.
+Findings, such as a skipped heading level or two landmarks with the same name, are listed above
+the tree, each kind once with why it matters and what to do, and marked on the affected rows. A
+**Mobile** or **Desktop** label marks a row or finding that applies to one layout only.
 
 Fix most findings directly in the tree:
 
@@ -60,8 +61,9 @@ A container element can set the level of all headings inside it, including neste
 - Choose a fixed level only if the tree shows that the automatic level is wrong.
 
 Headings inside a container are read-only and link back to the container's row. A container
-without a heading of its own appears as **Container without its own heading**, so you can still
-change the setting.
+without a heading of its own appears as **Container without its own heading**, followed by its
+content type and title, so you can still change the setting. An empty heading and a landmark
+without a name are identified the same way.
 
 If a container's headings skip a level or start too deep, the finding is shown once on the
 container's row. Fix it by changing that row's **Headings inside** select.
@@ -93,6 +95,9 @@ structure. It stays unfolded on the next pages until you fold it again.
 - mark an image as **Decorative image**
 - open the original record
 - filter by **Record Type**, switch the **Language**, and include subpages with **Page Scope**
+
+The module remembers the language you chose. A page that has no translation in it is shown in
+the default language.
 
 ![Missing alternative text feature listing file references with image preview, editable alt text field, generate action, and save action](../Images/editors-missing-alt-text.png)
 

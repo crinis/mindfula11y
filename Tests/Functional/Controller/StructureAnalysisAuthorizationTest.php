@@ -604,6 +604,31 @@ final class StructureAnalysisAuthorizationTest extends AbstractAuthorizationTest
     }
 
     /**
+     * A row without a text of its own — an element that renders no heading, a
+     * landmark without a name — is told apart by what its record is: the
+     * content type and the record title, as the list module shows them.
+     */
+    public function testEnrichActionNamesTheRecordByContentTypeAndTitle(): void
+    {
+        $this->logInBackendUser(2);
+        $label = fn(): string => (string)($this->decodeJsonResponse(
+            $this->enrichmentController()->enrichAction($this->createJsonRequest(['records' => [
+                ['tableName' => 'tt_content', 'columnName' => 'tx_mindfula11y_headingtype', 'uid' => 101],
+            ]]))
+        )['records'][0]['label'] ?? '');
+
+        self::assertMatchesRegularExpression('/^\S.* – Plain text content$/u', $label());
+
+        // Without a title the content type alone names it — never "[No title]".
+        $this->getConnectionPool()->getConnectionForTable('tt_content')->update('tt_content', ['header' => ''], ['uid' => 101]);
+        $this->get(CacheManager::class)->getCache('runtime')->flush();
+        $typeOnly = $label();
+        self::assertNotSame('', $typeOnly);
+        self::assertStringNotContainsString(' – ', $typeOnly);
+        self::assertStringNotContainsString('[', $typeOnly);
+    }
+
+    /**
      * Column names only. An unknown *table* is dropped downstream anyway (no
      * record resolves), so it would not exercise the check under test.
      *

@@ -36,7 +36,7 @@ let LandmarkStructure = class extends StructureView {
         </ol>`;
   }
   renderRegion(node) {
-    const label = node.label !== "" ? node.label : lll("mindfula11y.structure.landmarks.unlabelledLandmark");
+    const label = node.label !== "" ? node.label : this.placeholderLabel("mindfula11y.structure.landmarks.unlabelledLandmark", node.record);
     const editable = node.record !== null && node.record.editLink !== "";
     return html`<li class="region" data-role=${node.role}>
             <div class="head" data-node-id=${node.id}>

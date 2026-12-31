@@ -28,6 +28,7 @@ import { lll } from '@typo3/core/lit-helper.js';
 import type { TemplateResult } from 'lit';
 import { html, nothing } from 'lit';
 import type { StructureViewport } from './structure/types.js';
+import { STRUCTURE_VIEWPORT_ORDER } from './structure/types.js';
 import type { ImpactSeverity } from './types.js';
 import { IMPACT_ORDER } from './types.js';
 
@@ -177,12 +178,15 @@ export function renderSeverityChip(
  * of the `.notice finding` markup contract both summary rows render: a pill
  * that doubles as navigation into the first occurrence below it. Callers
  * supply only what the pill says; the wrapper, palette and jump behaviour are
- * the same everywhere.
+ * the same everywhere. A `description` — why the finding matters and what to
+ * do — is printed below the pill and describes it; its `id` must be unique in
+ * the shadow root.
  */
 export const renderFindingPill = (
     severity: ImpactSeverity,
     onSelect: () => void,
     content: TemplateResult,
+    description?: { id: string; text: string },
 ): TemplateResult =>
     html`<li>
         <button
@@ -190,24 +194,36 @@ export const renderFindingPill = (
             class="notice finding"
             data-state=${impactState(severity)}
             data-variant="pill"
+            aria-describedby=${description?.id ?? nothing}
             @click=${onSelect}
         >
             ${content}
         </button>
+        ${
+            description === undefined
+                ? nothing
+                : html`<p class="finding-description" id=${description.id}>${description.text}</p>`
+        }
     </li>`;
 
 /**
- * Neutral badges naming the viewports a node or finding applies to. The
- * pill styling is a visual convention, so a screen-reader-only prefix names
- * what the badges mean before they are read.
+ * Neutral badges naming the viewports a node or finding applies to — only
+ * where that is not every analysed viewport: the page is always checked in
+ * all of them, so a badge set repeated on each row would say nothing, and
+ * the exception ("Mobile" alone) would drown in it. The pill styling is a
+ * visual convention, so a screen-reader-only prefix names what the badges
+ * mean before they are read.
  */
-export const renderViewportBadges = (viewports: readonly StructureViewport[]): TemplateResult =>
-    html`<span class="viewports">
-        <span class="sr-only">${lll('mindfula11y.structure.viewports')}: </span>
-        ${viewports.map(
-            (viewport) => html`<span class="viewport">${lll(`mindfula11y.structure.viewport.${viewport}`)}</span>`,
-        )}
-    </span>`;
+export const renderViewportBadges = (viewports: readonly StructureViewport[]): TemplateResult | typeof nothing =>
+    STRUCTURE_VIEWPORT_ORDER.every((viewport) => viewports.includes(viewport))
+        ? nothing
+        : html`<span class="viewports">
+              <span class="sr-only">${lll('mindfula11y.structure.viewports')}: </span>
+              ${viewports.map(
+                  (viewport) =>
+                      html`<span class="viewport">${lll(`mindfula11y.structure.viewport.${viewport}`)}</span>`,
+              )}
+          </span>`;
 
 /**
  * The title + description body every block notice slots in — the single

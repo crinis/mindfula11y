@@ -121,6 +121,7 @@ export class StructureAnalysisApi {
             typeof value.uid === 'number' &&
             Number.isInteger(value.uid) &&
             typeof value.editLink === 'string' &&
+            typeof value.label === 'string' &&
             isStringMap(value.availableValues)
         );
     }

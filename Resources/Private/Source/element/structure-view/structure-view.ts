@@ -313,6 +313,17 @@ export abstract class StructureView<T extends StructureNodeBase<T>> extends LitE
         return null;
     }
 
+    /**
+     * The text of a row that has none of its own (an element rendering no
+     * heading, a landmark without a name): the placeholder, followed by what
+     * the record is where the backend told — rows of that kind otherwise read
+     * alike.
+     */
+    protected placeholderLabel(labelKey: string, record: RecordReference | null): string {
+        const recordLabel = record?.label ?? '';
+        return recordLabel === '' ? lll(labelKey) : `${lll(labelKey)}: ${recordLabel}`;
+    }
+
     protected renderNodeIssues(node: T): TemplateResult {
         return this.renderIssueGroup(node.errors, { className: 'issues', id: `issue-${node.id}` });
     }
